@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!shared
+!registry
+!server
+!tests
+!web
+web/public
+**/*.log
+**/.DS_Store

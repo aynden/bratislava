@@ -1,0 +1,98 @@
+# Living Boston
+
+**A live, three-dimensional miniature of Greater Boston, in the browser.** Trains, buses, ferries and planes move where they really are.
+The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
+
+![Downtown Boston, the harbor and Logan at golden hour](docs/media/skyline.jpg)
+
+It began as a question: what would a city look like if its open data were not a dashboard but a place? Boston publishes its buildings in
+3D, its trains by the second, its potholes, permits and tides. Living Boston puts them in one scene you can look at for an hour. It is
+an independent experiment built with AI-assisted development.
+
+| | |
+|---|---|
+| ![Back Bay after dark](docs/media/night.jpg) | ![A JetBlue A320 near Logan](docs/media/logan.jpg) |
+| ![Trains in the tunnels under downtown](docs/media/underground.jpg) | ![Snow preview over Beacon Hill](docs/media/snow.jpg) |
+
+## What it does
+
+- **A real city.** 116,000 buildings and bridges from Boston's official 3D model, 640,000 more across the metro, raised with LiDAR.
+  Two million trees stand where LiDAR saw canopy. Terrain, coast, streets and 74,000 street lamps are in their places.
+- **Real motion.** Around 850 MBTA vehicles, aircraft, shuttles and ferries, snapped to their tracks and routes and moved smoothly.
+  Follow any of them. Go underground and watch the subway.
+- **Real conditions.** Sun, moon, cloud, rain, snow, visibility, wind, waves and tide shape the scene.
+- **A city that notices things.** A rules engine reads across sources: *"Gale warning until Mon 10:00 PM coincides with 5 fallen-tree
+  reports."* Each note says whether it is observed, a correlation or an inference, and what it rests on.
+- **Breadth.** About 140 sources working with no keys: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
+  buoys, river gauges, whale-listening hydrophones, satellite passes, earthquakes, webcams.
+- **Also:** 48 hours of playback, search, neighborhoods, saved and shareable views, weather and time previews, ambient mode, source health.
+
+Every item shows its source, its age, and whether it is *observed, estimated, scheduled, historical* or *simulated*.
+
+## Run it
+
+Needs Node 20 or newer.
+
+```sh
+git clone https://github.com/RealMithrandir/living-boston && cd living-boston
+npm install
+sh tools/get-city.sh     # 190 MB of baked city, checksum verified
+npm run build
+npm start                # http://localhost:8787
+```
+
+No keys are needed. `npm run dev` gives hot reload on port 5173.
+
+**Rebuild the city yourself** instead of downloading it: `npm run bake`. It fetches OpenStreetMap, Overture, the City's 3D
+scene layer and USGS LiDAR (about 3 GB), and takes about 15 minutes and 10 GB of memory. Needs [uv](https://docs.astral.sh/uv/).
+
+**Deploy it** on a small server with Docker and Cloudflare: [docs/DEPLOY.md](docs/DEPLOY.md). Measured: 400 live viewers use under 7% of one
+core and 120 MB of memory.
+
+## How it works
+
+```
+ public sources ──► adapters ──► store ──► one shared stream ──► browser
+                       │           ├──► rules ──► observations
+                       │           └──► SQLite history
+ OSM · 3D model · LiDAR ──► bake ──► 199 MB of compressed tiles ──► browser
+```
+
+Three.js with hand-written shaders, one Node process, SQLite, server-sent events. No map library, no UI framework, no external
+services. Each source is one small file; adding one needs no core changes. Details: [ARCHITECTURE.md](ARCHITECTURE.md),
+[writing an adapter](docs/ADAPTERS.md).
+
+## Data
+
+429 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](DATA_SOURCES.md). The main ones are the
+City of Boston, MBTA, OpenStreetMap, Overture, USGS, NOAA and the National Weather Service, adsb.fi and adsb.lol, Open-Meteo,
+Bluebikes, Cambridge and Somerville, iNaturalist and WHOI. Licenses and attribution: [DATA_LICENSES.md](DATA_LICENSES.md).
+
+Free keys add more. Copy `.env.example` to `.env`: AISStream for ships in the harbor, MassDOT for work zones, TomTom for road speeds. Those
+adapters are written but have not yet run against their live services.
+
+Privacy by design: no 311 text or photos, crime and fire records only as day-old aggregates, and no military, police, medical or
+privacy-flagged aircraft.
+
+## Using it
+
+Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and twist. Click anything; double-click a vehicle to ride along.
+`/` search · `L` layers · `P` places · `T` time and playback · `U` underground · `M` ambient · `H` hide interface · `?` about
+
+## Known limits
+
+- An alpha. Tuned on a desktop GPU and tested in Chromium; phones and integrated graphics get lighter settings but little real testing.
+- Street cars, lit windows and some lamps are simulated. Tree species and small roofs outside Boston are stylized.
+- MBTA vehicles run 5 to 20 seconds behind, by design. Flight routes come from community schedules and can be wrong.
+- Outside Boston and Cambridge, heights date from 2013–14 LiDAR.
+- No live ships, road speeds or power outages without keys or a better source.
+
+More in [ROADMAP.md](ROADMAP.md).
+
+## Development
+
+`npm test` · `npm run typecheck` · `npm run probe -- '^mbta' 20` runs adapters against the real feeds · `npm run registry` rewrites the
+source report from a running server · `tools/dev/` has screenshot, load, soak and film tools (Chromium via `npx playwright install chromium`).
+
+Code is [MIT](LICENSE). Data keeps its own licenses. Not affiliated with or endorsed by the MBTA, the City of Boston or any data provider.
+Not for navigation or safety decisions.
