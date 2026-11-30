@@ -8,7 +8,7 @@ needs no certificates on the machine.
 | | Idle | 400 viewers | 200 people arriving at once, no CDN |
 |---|---|---|---|
 | CPU, one core | 3 to 4% | under 7% | brief 100%, tiles still 1 ms median |
-| Memory | 120 to 210 MB | 120 MB | 155 MB |
+| Memory | 120 to 230 MB (360 MB in the first minute) | 120 MB | 155 MB |
 | Outbound | ~0 | 9 Mbps | 22 MB each, once (cached by Cloudflare afterward) |
 
 Disk: 400 MB image, 199 MB city, up to 350 MB of history (48 h of frames, 30 days of events). A viewer streams about 10 MB an hour.

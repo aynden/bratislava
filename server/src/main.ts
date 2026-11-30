@@ -32,7 +32,7 @@ const adapters = (await loadAdapters()).filter((a) => !skip.some((r) => r.test(a
 const runners = adapters.map((a) => new Runner(a, store, db));
 console.log(`${adapters.length} adapters, ${registry.length} registry records`);
 // moving things first, everything else staggered so start-up is gentle on everyone
-runners.sort((a, b) => a.adapter.intervalMs - b.adapter.intervalMs).forEach((r, i) => r.start(Math.min(i * 220, 20000)));
+const startPolling = () => runners.sort((a, b) => a.adapter.intervalMs - b.adapter.intervalMs).forEach((r, i) => r.start(Math.min(i * 220, 20000)));
 for (const a of adapters) if (!registry.some((r) => r.id === a.id)) console.warn(`adapter ${a.id} has no registry record`);
 
 const intel = new Intelligence(store, db);
@@ -201,7 +201,9 @@ const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, re
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });
 server.maxConnections = +(process.env.MAX_CONNECTIONS ?? 2000); server.on('clientError', (_e, sock) => { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nconnection: close\r\n\r\n'); });
-server.listen(PORT, HOST, () => console.log(`Living Boston server on http://localhost:${PORT}`));
+// own the port before polling: a second copy must never query every source twice
+server.on('error', (e) => { console.error('cannot serve:', e); process.exit(1); });
+server.listen(PORT, HOST, () => { console.log(`Living Boston server on http://localhost:${PORT}`); startPolling(); });
 
 process.on('unhandledRejection', (e) => console.error('unhandled', e));
 let faults = 0; setInterval(() => { faults = 0; }, 60000).unref();
