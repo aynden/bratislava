@@ -23,6 +23,7 @@ offered under the [Open Database License 1.0](https://opendatacommons.org/licens
 | adsb.fi (aircraft) | Personal, non-commercial use, with citation and link. `AIRCRAFT_PROVIDER=adsb.lol` switches to ODbL data. |
 | Open-Meteo (weather model) | CC BY 4.0, free tier is non-commercial |
 | MBTA | MassDOT developers license; no use of MBTA marks or implied endorsement |
+| Open Waters AIS (ships) | Free for personal use; commercial use by arrangement. Credit Open Waters AIS (openwaters.io/ais) and, for partner data, AISHub (aishub.net). Volunteer-receiver data is CC0 and the aggregate ODbL. Not for navigation. |
 | iNaturalist | Observations carry their observers' licenses; only facts and links are shown |
 | Venue coordinates | Partly from OpenStreetMap (ODbL) |
 

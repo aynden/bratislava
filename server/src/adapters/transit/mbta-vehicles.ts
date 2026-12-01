@@ -1,5 +1,6 @@
 import { defineAdapter, ts } from '../../core/adapter.ts';
 import type { Entity, EntityKind } from '../../../../shared/model.ts';
+import { boatKey, transitBoats } from '../sea/_ais.ts';
 
 const BASE = 'https://api-v3.mbta.com';
 const KIND: Record<number, EntityKind> = { 0: 'lightrail', 1: 'subway', 2: 'commuter', 3: 'bus', 4: 'ferry' };
@@ -34,6 +35,7 @@ export default defineAdapter({
       const r = routes[rid]; const t = ts(a.updated_at); if (!t || Date.now() - t > 20 * 60e3) continue;
       const trip = inc.get('trip' + v.relationships.trip?.data?.id), stop = inc.get('stop' + v.relationships.stop?.data?.id);
       const silver = SILVER.has(rid), kind: EntityKind = silver ? 'silverline' : (KIND[r?.type ?? 3] ?? 'bus');
+      if (kind === 'ferry' && a.label) transitBoats.set(boatKey(a.label), t);
       out.push({
         id: 'mbta-vehicles:' + v.id, kind, source: 'mbta-vehicles', basis: 'observed',
         label: `${kind === 'bus' ? 'Route ' : ''}${r?.name ?? rid}`,

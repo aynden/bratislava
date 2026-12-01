@@ -80,6 +80,12 @@ export class Fleet {
 export const clean = (s: unknown) => String(s ?? '').replace(/@+.*$/, '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || undefined;
 const nice = (s: string) => s.toLowerCase().replace(/(^|[\s.(/>-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(Msc|Cma|Cgm|Usns|Uscgc|Rv|Ii|Iii|Iv|Us)\b/g, (x) => x.toUpperCase());
 
+/** Boats the transit feed already draws (MBTA ferries report their own position, route and destination), by name.
+ *  An AIS feed skips them, so a ferry is one boat on the water and not two. */
+export const transitBoats = new Map<string, number>();
+export const boatKey = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export const isTransitBoat = (name: unknown, now = Date.now()) => { const k = boatKey(name), t = k ? transitBoats.get(k) : undefined; return t != null && now - t < 15 * 60e3; };
+
 /** Which vessels each feed saw last, so two feeds never draw the same ship twice. */
 export const seen = new Map<string, { source: string; t: number }>();
 export function claim(mmsi: string, source: string, t: number): boolean {

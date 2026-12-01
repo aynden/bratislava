@@ -20,9 +20,34 @@
    "at": "2026-11-30",
    "result": "Documentation read (200, 0.75 s). Adapter run against a local websocket server replaying documented message shapes: subscription, merge, class, dims and close handling correct. Not run against the live service: no key available."
   },
-  "limitations": "Real coverage of Boston Harbor is unverified until a key is present and depends on volunteers. Ship class comes from AIS type codes; \"container\" is inferred from operator name and length. Small private boats are drawn without name or number.",
+  "limitations": "aisstream.io has announced that it shuts down on 31 December 2026; Open Waters AIS replaces it here. Real coverage of Boston Harbor is unverified until a key is present and depends on volunteers. Ship class comes from AIS type codes; \"container\" is inferred from operator name and length. Small private boats are drawn without name or number.",
   "adapter": "aisstream",
   "activation": "AISSTREAM_API_KEY (free at aisstream.io)"
+ },
+ {
+  "id": "openwaters",
+  "name": "Open Waters AIS",
+  "provider": "Open Waters",
+  "category": "vessels",
+  "docs": "https://openwaters.io/api/ais/",
+  "endpoint": "https://ais.openwaters.io/v1/vessels?bbox=42,-71.15,42.68,-70.2&max_age=60m&kind=vessel",
+  "dataType": "Latest position and static data per vessel, GeoJSON",
+  "coverage": "Terrestrial receivers: volunteers, coastal authorities and partner networks. Boston Harbor and Massachusetts Bay box requested",
+  "auth": "none; optional personal token (server side)",
+  "pricing": "free for personal use; commercial use by arrangement or by contributing a receiver",
+  "rateLimit": "120 requests per minute per address; anonymous queries limited to 100 square degrees. This adapter makes 3 per minute for 0.65 square degrees",
+  "updateFrequency": "20 s",
+  "observedLatency": "median 40 s, 90% under 3.5 min (2026-12-01)",
+  "license": "Free personal use, beta, no SLA. Volunteer-receiver data CC0, the aggregate ODbL; partner data credited per source: Open Waters AIS (openwaters.io/ais), AISHub (aishub.net), aisstream.io. Not for navigation",
+  "class": "live",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-01",
+   "result": "HTTP 200, GeoJSON. Harbor box returned 116 objects: 75 vessels (20 under way), 40 aids to navigation and 1 base station, 90 of them from a local volunteer station. MBTA ferries present by name (Ava Pearl, John Keith, Lightning, Ruth E Hughes)."
+  },
+  "limitations": "Depends on volunteer receivers near the harbor; one station supplies most positions. Aids to navigation and base stations are dropped. Boats the MBTA feed already reports are skipped by name so a ferry is drawn once. Ship class comes from AIS type codes; \"container\" is inferred from operator name and length. Small private boats are drawn without name or number.",
+  "adapter": "openwaters",
+  "activation": "none needed; OPENWATERS_TOKEN optional"
  },
  {
   "id": "aishub",
@@ -45,7 +70,7 @@
    "at": "2026-11-30",
    "result": "HTTP 200 in 0.73 s, body {\"ERROR\":true,\"ERROR_MESSAGE\":\"Invalid username or password!\"} with username=x. Response mapping follows the published field table; live data not seen."
   },
-  "limitations": "Only obtainable by contributing an AIS receiver. Vessels already seen on aisstream in the last 3 minutes are skipped.",
+  "limitations": "Only obtainable by contributing an AIS receiver. Vessels another AIS feed reported in the last 3 minutes are skipped.",
   "adapter": "aishub",
   "activation": "AISHUB_USERNAME (run and share an AIS receiver)"
  },
