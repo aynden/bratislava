@@ -20,7 +20,8 @@ an independent experiment built with AI-assisted development.
   Two million trees stand where LiDAR saw canopy. Terrain, coast, streets and 74,000 street lamps are in their places.
 - **Real motion.** Around 850 MBTA vehicles, aircraft, shuttles and ferries, snapped to their tracks and routes and moved smoothly.
   Follow any of them. Go underground and watch the subway.
-- **Real conditions.** Sun, moon, cloud, rain, snow, visibility, wind, waves and tide shape the scene.
+- **Real conditions.** Sun, moon, cloud, rain, snow, visibility, wind, waves and tide shape the scene. At night the harbor
+  and the Charles reflect the actual skyline, light by light.
 - **A city that notices things.** A rules engine reads across sources: *"Gale warning until Mon 10:00 PM coincides with 5 fallen-tree
   reports."* Each note says whether it is observed, a correlation or an inference, and what it rests on.
 - **Breadth.** About 140 sources working with no keys: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
@@ -34,9 +35,9 @@ Every item shows its source, its age, and whether it is *observed, estimated, sc
 Needs Node 20 or newer.
 
 ```sh
-git clone https://github.com/RealMithrandir/living-boston && cd living-boston
+git clone https://github.com/RealMithrandir/MiniBoston && cd MiniBoston
 npm install
-sh tools/get-city.sh     # 190 MB of baked city, checksum verified
+sh tools/get-city.sh     # 196 MB of baked city, checksum verified
 npm run build
 npm start                # http://localhost:8787
 ```
@@ -55,7 +56,7 @@ core and 120 MB of memory.
  public sources ──► adapters ──► store ──► one shared stream ──► browser
                        │           ├──► rules ──► observations
                        │           └──► SQLite history
- OSM · 3D model · LiDAR ──► bake ──► 199 MB of compressed tiles ──► browser
+ OSM · 3D model · LiDAR ──► bake ──► 206 MB of compressed tiles ──► browser
 ```
 
 Three.js with hand-written shaders, one Node process, SQLite, server-sent events. No map library, no UI framework, no external
@@ -81,7 +82,8 @@ Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and tw
 
 ## Known limits
 
-- An alpha. Tuned on a desktop GPU and tested in Chromium; phones and integrated graphics get lighter settings but little real testing.
+- An alpha. Tuned on a desktop GPU and tested in Chromium on Linux; phones and integrated graphics get lighter settings but little
+  real testing. Settings shows which GPU and quality tier are in use. On a laptop with two GPUs, make sure the browser uses the fast one.
 - Street cars, lit windows and some lamps are simulated. Tree species and small roofs outside Boston are stylized.
 - MBTA vehicles run 5 to 20 seconds behind, by design. Flight routes come from community schedules and can be wrong.
 - Outside Boston and Cambridge, heights date from 2013–14 LiDAR.

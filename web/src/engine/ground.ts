@@ -12,25 +12,26 @@ const col = PAL.map(([, c]) => { const k = new THREE.Color(c); return new THREE.
 export const MATS = Object.fromEntries(PAL.map(([n], i) => [n, i]));
 
 const VERT = COMMON_VERT + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying float vAlong; flat varying float vMat; flat varying float vW8; flat varying float vInfo; varying float vAcross; varying vec2 vL;
+attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w; }`
   ;
 
 const FRAG = COMMON_FRAG + /* glsl */ `
-varying vec3 vW; varying float vAlong; flat varying float vMat; flat varying float vW8; flat varying float vInfo; varying float vAcross; varying vec2 vL;
+varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
   ${'' /* far tiles give way, cell by cell, to loaded near tiles */}
-  if(uMode>1.5){ vec2 c=floor((vec2(vL.x,-vL.y)+2000.)/1000.); if(c.x>=0.&&c.x<4.&&c.y>=0.&&c.y<4.){ float b=c.y*4.+c.x; if(mod(floor(uMaskLo/exp2(b)),2.)>.5) discard; } }
+  REFLCLIP
+  if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
   if(m==21||m==38||m==20&&abs(normalize(cross(dFdx(vW),dFdy(vW))).y)<.4){ N=normalize(cross(dFdx(vW),dFdy(vW))); if(m==21) alb*=.82+.18*step(.12,fract(vW.y*.8)); }
   if(veg||m==10||m==13){
     float g=veg?1.:.35; float s=noise(vW.xz*.05);
-    vec3 dorm=mix(vec3(.50,.45,.30),vec3(.42,.40,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.62*g);
+    vec3 dorm=mix(vec3(.47,.45,.29),vec3(.40,.41,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.5*g);
     if(m==2||m==24||m==25) alb=mix(alb,mix(vec3(.44,.25,.09),vec3(.50,.36,.12),s),uAutumn*uLeaf*.4);
     alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
@@ -56,11 +57,12 @@ void main(){
   if(uWet>.02&&!veg&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(road>.5?1.:.35); }
   ${'' /* street lamps */}
   if(road>.5&&m!=33&&m!=34&&uLamps>.01){
-    float sp=m==32?42.:m==31?34.:38.; float a=fract(vAlong/sp)-.5; float sd=m==32?vAcross*.4:vAcross*vW8*.5; float q=exp(-(a*a*sp*sp+sd*sd)/(m==32?260.:120.));
-    float far=smoothstep(1.,7.,px); float lum=mix(q,.30,far); float k=m==28?.25:m==29?.4:m==30?.85:m==31?1.15:1.25;
-    vec3 lc=m==32?vec3(1.,.66,.34):mix(vec3(1.,.52,.22),vec3(1.,.74,.46),noise(vW.xz*.0009));
-    emit+=lc*lum*k*uLamps*(.8+far*1.15)*(alb+.14);
-  } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.36:m==27?.2:.09);
+    float sp=m==32?46.:m==31?36.:44.; float a=fract(vAlong/sp)-.5; float sd=m==32?vAcross*.4:vAcross*vW8*.5; float q=exp(-(a*a*sp*sp+sd*sd)/(m==32?260.:120.));
+    ${'' /* arterials carry the light; side streets are dim; paths in parks are dark */}
+    float far=smoothstep(1.,6.,px), lum=mix(q,.24,far), k=m==28?0.:m==29?.13:m==30?.56:m==31?.98:m==39?.6:1.;
+    vec3 lc=m==32?vec3(1.,.70,.40):mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
+    emit+=lc*lum*k*uLamps*.8*(alb+.12);
+  } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?.09:.045);
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
   if(uTrafficOn>.5&&m>=30&&m<=32&&vInfo<250.){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
@@ -75,7 +77,7 @@ void main(){
         float cab=(1.-smoothstep(1.1,1.2,abs(o+.2)))*(1.-smoothstep(.7,.8,abs(x))); cc=mix(cc,vec3(.05,.06,.08),cab*.55); c=mix(c,lit(cc,vec3(0.,1.,0.),vW,1.),body*vis);
         ${'' /* head and tail lamps */}
         float hl=exp(-pow(max(0.,o-L)/7.,2.)-x*x*.5)*step(L-.3,o); float tl=exp(-pow((o+L)/1.1,2.)-x*x*.9); float gl=max(uLamps,uWet*.35); float k=mix(1.,2.1,smoothstep(1.,5.,px));
-        emit+=(vec3(1.,.92,.76)*hl*.95+vec3(1.,.06,.03)*tl*1.1)*gl*k;
+        emit+=(vec3(1.,.92,.76)*hl*.8+vec3(1.,.06,.03)*tl*.9)*gl*k;
       }
     }
   }

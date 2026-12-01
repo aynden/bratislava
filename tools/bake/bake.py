@@ -8,7 +8,7 @@
     b/{x}_{y}.bin  m/  l/         buildings: full, mid, far (4 km)
     t/{x}_{y}.bin                 trees + street lights
 """
-import sys, os, json, struct, pickle, gzip, math, time, collections, traceback
+import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely.geometry import box, Polygon, LineString
 from shapely import STRtree
@@ -450,13 +450,31 @@ def style(hood, h, area, cls, sub, rnd):
     if h < 14.5 and area < 420: return 'wood' if rnd < .9 else 'brick'
     if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'brick'
     return 'brick' if rnd < .62 else 'concrete' if rnd < .82 else 'modern'
+# Named landmarks in the City's model get the material they are known for. (pattern, style, tint)
+# tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
+LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
+    (r'john hancock tower', 'glass', 2), (r'^1 dalton|millennium tower|115 winthrop square', 'glass', 0), (r'prudential redevelopment', 'modern', 0),
+    (r'^state house$', 'brick', 1), (r'old north church|park street church', 'brick', 3), (r'custom house$|^60 state st|^1 lincoln st|^100 federal st|boston public library|quincy market|christian science church|south station|museum of fine arts', 'stone', 0),
+    (r'trinity church|old south church', 'brownstone', 0), (r'faneuil hall|old state house|symphony hall|rowes wharf|old south meeting house|old city hall', 'brick', 0),
+    (r'^city hall$|john f\. kennedy building|^28 state st', 'concrete', 0), (r'fenway park', 'industrial', 5), (r'citgo sign', 'modern', 6), (r'zakim', 'structure', 9)]]
+def landmark(nm):
+    for rx, sty, tint in LANDMARKS:
+        if rx.search(nm or ''): return sty, tint
+    return None
+def cluster(v, f, g):
+    """Vertex-cluster simplification: keeps silhouettes and setbacks at a fraction of the triangles."""
+    key = np.round(v / g).astype('i8'); u, inv_ = np.unique(key, axis=0, return_inverse=True); inv_ = inv_.reshape(-1); cnt = np.bincount(inv_, minlength=len(u)).astype('f8')
+    nv = np.column_stack([np.bincount(inv_, weights=v[:, k], minlength=len(u)) / cnt for k in range(3)]); nv[:, 2] = np.where(np.bincount(inv_, weights=(v[:, 2] <= v[:, 2].min() + .01), minlength=len(u)) > 0, v[:, 2].min(), nv[:, 2])
+    f2 = inv_[f]; ok = (f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2]); f2 = f2[ok]
+    if len(f2) < 4 or len(f2) > .9 * len(f): return v, f
+    _, ui = np.unique(np.sort(f2, axis=1), axis=0, return_index=True); return nv, f2[np.sort(ui)].astype('i4')
 def rnd01(x, n): return (math.sin(x * 12.9898 + n * 78.233) * 43758.5453) % 1.0
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0; s.info = []
-    def add(s, v, base, sty, rnd, idx, top, ox, on):
+    def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
-        a = np.tile(np.array([sty, int(rnd * 255), min(255, int(round(top - base))), 0], 'u1'), (len(v), 1))
+        a = np.tile(np.array([sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
         s.p.append(q); s.a.append(a); s.i.append(np.asarray(idx, 'i8').reshape(-1) + s.n); s.n += len(v)
     def secs(s, pre=''):
         if not s.n: return {}
@@ -489,7 +507,7 @@ def gable(c, z0, eave, ridge, hip, below=4.0):
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
     mask = np.zeros((520, 520), bool); T = Affine(2, 0, x0 - 20, 0, -2, n0 + TILE + 20)
-    def emit_mid(foot, z0, top, sty, r):
+    def emit_mid(foot, z0, top, sty, r, tint=0):
         o = obb(foot)
         if o is None: return
         c, a, b, ar = o
@@ -498,7 +516,7 @@ def building_tile(tx, ty):
             s = foot.simplify(2.5)
             if not s.is_valid or s.geom_type != 'Polygon': s = Polygon(c)
             v, i = extrude(Polygon(s.exterior), z0, top, 3)
-        M.add(v, z0, sty, r, i, top, ox, on); tall.append((v, z0, sty, r, i, top, foot.area))
+        M.add(v, z0, sty, r, i, top, ox, on, tint); tall.append((v, z0, sty, r, i, top, foot.area, tint))
     def rec(x_0, n_0, x_1, n_1, z0, top, name):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
@@ -511,22 +529,24 @@ def building_tile(tx, ty):
         feet = shapely.polygons(tri[ok]) if ok.any() else []
         if len(feet): rasterize([(g, 1) for g in feet], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
         fa = float(min(area2.sum(), (hi[0] - lo[0]) * (hi[1] - lo[1])))
-        sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r)
+        sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r); lm = landmark(nm); tint = 0
+        if lm: sty, tint = lm
         # sink the base so nothing floats on the smoothed terrain
         v2 = v.copy(); b = v2[:, 2] < z0 + 0.35
         if not struct_: v2[b, 2] -= 4.0
         base = z0 if not struct_ else min(z0, float(height(cx, cn)))
         if np.abs(v2[:, :2] - [ox, on]).max() > 2040: continue
-        B.add(v2, base, STY[sty], r, f, top, ox, on); nm = '' if nm in DEF_NAME else nm
+        B.add(v2, base, STY[sty], r, f, top, ox, on, tint); nm = '' if nm in DEF_NAME else nm
         rec(lo[0], lo[1], hi[0], hi[1], z0, top, '' if nm.isupper() and len(nm) < 3 else nm.replace('-', ' ') if struct_ else nm)
-        if struct_: M.add(v2, base, STY[sty], r, f, top, ox, on); tall.append((v2, base, STY[sty], r, f, top, 1e6)); continue
+        if struct_: M.add(v2, base, STY[sty], r, f, top, ox, on, tint); tall.append((v2, base, STY[sty], r, f, top, 1e6, tint)); continue
         if top - z0 > 2.5 and fa > 20:
-            if fa > 2500 or (len(f) > 400 and top - z0 > 20): foot = shapely.union_all(feet) if len(feet) < 4000 else shapely.convex_hull(shapely.multipoints(v[:, :2])); foot = max(polys(foot.buffer(0)), key=lambda p: p.area, default=None)
-            else: foot = shapely.convex_hull(shapely.multipoints(v[:, :2]))
-            if foot is not None and foot.geom_type == 'Polygon' and foot.area > 5:
-                # towers: keep the setback silhouette by using the real mesh in mid LOD
-                if top - z0 > 55 and len(f) < 1500: M.add(v2, base, STY[sty], r, f, top, ox, on); tall.append((v2, base, STY[sty], r, f, top, fa))
-                else: emit_mid(foot, z0, (top if top - z0 > 25 else z0 + (top - z0) * .9), STY[sty], r)
+            if top - z0 > 26 or fa > 2200 or (len(f) > 300 and top - z0 > 14) or tint:
+                # anything that shapes the skyline keeps its real form at every distance
+                vs, fs_ = cluster(v2, f, 1.1 if top - z0 > 60 else 1.5) if len(f) > 120 else (v2, f)
+                M.add(vs, base, STY[sty], r, fs_, top, ox, on, tint); tall.append((vs, base, STY[sty], r, fs_, top, fa, tint))
+            else:
+                foot = shapely.convex_hull(shapely.multipoints(v[:, :2]))
+                if foot is not None and foot.geom_type == 'Polygon' and foot.area > 5: emit_mid(foot, z0, z0 + (top - z0) * .94, STY[sty], r, tint)
     ks = BYT.get((tx, ty), [])
     if ks:
         gs = [bg[k] for k in ks]; lab = rasterize([(g, i + 1) for i, g in enumerate(gs)], out_shape=(520, 520), transform=T, dtype='i4')
@@ -633,7 +653,7 @@ if __name__ == '__main__':
                 far[(math.floor(tx / 4), math.floor(ty / 4))] += keep
     for (tx, ty), items in far.items():
         B = BMesh(); ox, on = tx * 4000 + 2000, ty * 4000 + 2000
-        for v, z0, sty, r, i, top, a in items: B.add(v, z0, sty, r, i, top, ox, on)
+        for v, z0, sty, r, i, top, a, tint in items: B.add(v, z0, sty, r, i, top, ox, on, tint)
         if B.n: write(f'{OUT}/l/{tx}_{ty}.bin', {}, B.secs()); man['l'].append((tx, ty)); tot['lv'] += B.n
     HG16 = np.round(HG * Q).astype('<i2')
     open(f'{OUT}/height.bin.gz', 'wb').write(gzip.compress(HG16.tobytes(), 6))

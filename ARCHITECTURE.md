@@ -4,7 +4,7 @@
  public sources ──► adapters ──► store ──► SSE (1 Hz deltas) ──► browser
                        │           ├──► intelligence rules ──► observations
                        │           └──► SQLite: frames, events, env, health
- OSM · I3S · LiDAR ──► bake ──► 199 MB of compressed tiles ──► browser
+ OSM · I3S · LiDAR ──► bake ──► 206 MB of compressed tiles ──► browser
 ```
 
 ## Choices
@@ -25,7 +25,7 @@
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
    - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima) and street lamps
 4. `shore` (distance to land) and `shapes` (rail and bus lines with tunnels and viaducts).
-5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city from 436 to 199 MB,
+5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city by more than half,
    losslessly, and decodes in a worker in about 0.2 ms a tile.
 
 Local frame: metres east and south of 42.3554 N, 71.0605 W, y up (`shared/geo.ts` mirrors `tools/bake/geo.py`).
@@ -34,16 +34,26 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 ## Renderer (`web/src/engine`)
 
-- **tiles**: distance-based LOD. Far 4 km tiles stay until near tiles have loaded; a per-tile 16-bit mask discards covered cells,
-  so there are no holes and no double drawing. LRU eviction under a byte budget.
-- **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, street-lamp pools and
-  representative cars are procedural.
-- **buildings**: facades, windows and occupancy by hour are procedural; the form is measured.
+- **tiles**: distance-based LOD. Far 4 km tiles stay until near tiles have loaded; a per-tile 16-bit mask discards covered cells
+  (integer bit tests, since floating-point powers of two are not exact on every GPU). All far terrain and skyline is fetched in the background after the first
+  view, so no flight outruns the ground. Mid and far building tiles carry the real, vertex-clustered form of every tower, so the
+  skyline never collapses to boxes. LRU eviction under a byte budget.
+- **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
+  light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
+- **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
+  shows its floors as bands, lit floor by floor at night. Named landmarks from the City's model get their known material
+  (the gilded State House dome, the Hancock's mirror glass, white steeples, the CITGO sign).
+- **water**: drawn after the land, so hidden water costs nothing. The city is rendered a second time, mirrored about the waterline
+  at half resolution on alternate frames, and the water reflects it: once as a wave-broken mirror, and again as long columns that
+  only true light sources throw toward the viewer. No shader features that depend on `flat` interpolation: Direct3D emulates them
+  with geometry shaders.
 - **sky**: solar and lunar ephemeris drive light; observed cloud, visibility, precipitation, snow depth, wind and tide bend it.
-- **post**: HDR, depth-based AO, bloom, AgX, tilt-shift focal plane. Quality adapts to frame time.
-- Shadow map refreshes at half rate unless the view jumps.
-- **device**: four quality tiers. The GPU string picks a start; the frame loop sheds resolution, then a tier, or climbs. Software
-  rendering, missing WebGL 2 and repeated context loss get a short film instead.
+  City lights come up through sunset.
+- **post**: HDR scene → AO → bloom → grade (AgX) at an internal resolution, then a contrast-adaptive sharpening pass resamples to
+  the display's full resolution. The canvas always matches the display; a pixel budget per tier decides the internal size.
+- **device**: four tiers set reach, density and the pixel budget. The frame loop sheds internal resolution in small steps before
+  it ever drops a tier, and climbs back after a calm spell. Software rendering, missing WebGL 2 and repeated context loss get a film.
+- The shadow map is fixed in the world and redrawn only when the view, the sun or the loaded city changes.
 
 ## Live client (`web/src/live`)
 

@@ -51,3 +51,9 @@ describe('intelligence', () => {
   it('calls out a rare heavy but ignores routine jets and privacy-hidden types', () => { const o = run((s) => { s.putEntity(v('a', { kind: 'aircraft', lat: 42.37, lon: -71.1, alt: 900, props: { type: 'A388', typeName: 'Airbus A380' } })); s.putEntity(v('b', { kind: 'aircraft', lat: 42.37, lon: -71.1, alt: 900, props: { type: 'B738', typeName: 'Boeing 737-800' } })); s.putEntity(v('c', { kind: 'aircraft', lat: 42.37, lon: -71.1, alt: 900, props: {} })); }).filter((x) => x.id.startsWith('rare:')); expect(o.length).toBe(1); expect(o[0].text).toMatch(/A380/); });
   it('does not repeat a past report as if it were happening', () => expect(run((s) => s.putEvent(ev('c', { kind: 'crime-report', basis: 'historical', severity: 0 })))).toEqual([]));
 });
+
+describe('renderer portability', () => {
+  const dir = ROOT + 'web/src/', src = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(dir + f, 'utf8')).join('\n');
+  it('avoids shader features that Direct3D emulates slowly or inexactly', () => { expect(src).not.toMatch(/flat varying/); expect(src).not.toMatch(/exp2\(/); });
+  it('orders quality tiers sensibly', async () => { const { SETTINGS, TIERS } = await import('../web/src/engine/device.ts'); for (let i = 1; i < TIERS.length; i++) { const a = SETTINGS[TIERS[i - 1]], b = SETTINGS[TIERS[i]]; expect(b.maxPx).toBeGreaterThan(a.maxPx); expect(b.city).toBeGreaterThan(a.city); expect(b.budget).toBeGreaterThan(a.budget); } expect(SETTINGS.high.refl && SETTINGS.high.ao).toBe(true); });
+});

@@ -1,12 +1,16 @@
 export type Tier = 'mini' | 'low' | 'medium' | 'high';
 export const TIERS: Tier[] = ['mini', 'low', 'medium', 'high'];
-export interface Settings { dpr: number; minScale: number; ao: boolean; samples: number; shadow: number; shadowEvery: number; city: number; budget: number; drops: number; dof: number }
-/** What each tier spends. The look (light, palette, motion) stays the same; density and resolution change. */
+export interface Settings {
+  /** cap on canvas pixels per CSS pixel */ dpr: number;
+  /** internal render budget in pixels; above it the scene renders smaller and is sharpened up to the display */ maxPx: number;
+  minScale: number; ao: boolean; refl: boolean; samples: number; shadow: number; city: number; budget: number; drops: number; dof: number;
+}
+/** What each tier spends. Light, palette and motion are the same everywhere; density, reach and resolution change. */
 export const SETTINGS: Record<Tier, Settings> = {
-  high: { dpr: 1.75, minScale: 0.75, ao: true, samples: 4, shadow: 4096, shadowEvery: 2, city: 1, budget: 260e6, drops: 9000, dof: 1 },
-  medium: { dpr: 1.25, minScale: 0.75, ao: true, samples: 4, shadow: 2048, shadowEvery: 2, city: 0.78, budget: 180e6, drops: 6000, dof: 1 },
-  low: { dpr: 1.25, minScale: 0.65, ao: false, samples: 2, shadow: 2048, shadowEvery: 3, city: 0.56, budget: 110e6, drops: 3500, dof: 0.8 },
-  mini: { dpr: 1.5, minScale: 0.5, ao: false, samples: 0, shadow: 1024, shadowEvery: 4, city: 0.4, budget: 70e6, drops: 1800, dof: 0 },
+  high: { dpr: 2, maxPx: 4.2e6, minScale: 0.72, ao: true, refl: true, samples: 4, shadow: 4096, city: 1, budget: 640e6, drops: 9000, dof: 1 },
+  medium: { dpr: 2, maxPx: 3.0e6, minScale: 0.7, ao: true, refl: true, samples: 4, shadow: 2048, city: 0.72, budget: 320e6, drops: 6000, dof: 1 },
+  low: { dpr: 1.5, maxPx: 2.1e6, minScale: 0.65, ao: false, refl: false, samples: 2, shadow: 2048, city: 0.5, budget: 160e6, drops: 3500, dof: 0.8 },
+  mini: { dpr: 1.5, maxPx: 1.5e6, minScale: 0.55, ao: false, refl: false, samples: 0, shadow: 1024, city: 0.36, budget: 80e6, drops: 1800, dof: 0 },
 };
 export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 /** A starting guess only; the frame loop corrects it within seconds. */

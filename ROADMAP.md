@@ -11,13 +11,20 @@
 5. **Permissions worth asking for:** Amtraker, Massport (cruise and Conley schedules, Logan parking), MassDOT GoTime and cameras,
    NHL and MLB feeds, adsb.fi for public hosting.
 
+## Look
+
+- Verify the renderer on Windows (Direct3D), Safari and integrated GPUs. Development has been on Linux with one discrete GPU.
+- Anti-aliased ribbons for flight and vessel trails; they are one-pixel lines today.
+- Ground in the reflection pass, so quays and parks mirror too, not only buildings, bridges, lamps and vessels.
+- More landmark materials (Custom House clock, Fenway's wall, Bunker Hill Monument) and a few hand-made roofs.
+- Temporal anti-aliasing would let the scene render at a lower internal resolution on very large displays.
+
 ## Depth
 
 - 3D cars near the camera, following lanes across intersections.
 - Real street-tree species (Boston and Cambridge publish them) for species-true autumn colour.
 - Bathymetry under the harbor and tidal flats that dry at low water.
 - Bespoke models for landmarks that the city model simplifies; stadium floodlights and crowds.
-- Reflections of the skyline in still water.
 - Bus predictions, vehicle history ribbons, per-route pages.
 - Building age, zoning and permit history as a time slider over the physical city.
 - Sound: an optional ambient mix driven by weather, harbor and traffic.

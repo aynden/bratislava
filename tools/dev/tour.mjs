@@ -1,7 +1,7 @@
 import { launch } from './browser.mjs';
 const url = process.argv[2] ?? 'http://localhost:5173/', only = process.argv[3];
 const b = await launch(1600, 900);
-const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = new Set(); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.add(m.text().slice(0, 400))); p.on('pageerror', (e) => errs.add('PAGE ' + e.stack.slice(0, 400)));
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = new Set(); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.add(m.text().slice(0, 400))); p.on('response', (r) => r.status() >= 400 && errs.add(r.status() + ' ' + r.url().slice(0, 160))); p.on('pageerror', (e) => errs.add('PAGE ' + e.stack.slice(0, 400)));
 await p.goto(url, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && !document.querySelector('.boot'), null, { timeout: 60000 }); await p.waitForTimeout(5000);
 const pose = (s) => p.evaluate((s) => { const [x, z, dist, az, tilt] = s.split(',').map(Number); lb.e.rig.follow = null; lb.e.rig.snap({ x, z, dist, az, tilt }); }, s), settle = async (ms = 2500) => { await p.waitForTimeout(1200); await p.waitForFunction(() => lb.e.city.pending === 0, null, { timeout: 25000 }).catch(() => {}); await p.waitForTimeout(ms); };
 const steps = {

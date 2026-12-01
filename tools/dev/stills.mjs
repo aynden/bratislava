@@ -2,7 +2,7 @@
 import { launch } from './browser.mjs'; import { mkdirSync, writeFileSync } from 'node:fs';
 const url = process.argv[2] ?? 'http://localhost:8787/', O = 'release/media/screenshots'; mkdirSync(O, { recursive: true });
 const b = await launch(1920, 1080), ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.75 }), p = await ctx.newPage(); await p.addInitScript(() => { localStorage.setItem('lb.met', 'true'); });
-await p.goto(url, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && !document.querySelector('.boot'), null, { timeout: 90000 }); await p.evaluate(() => { lb.e.auto = false; lb.e.setQuality('high'); lb.e.post.dof = 0.7; }); await p.waitForTimeout(9000);
+await p.goto(url, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && !document.querySelector('.boot'), null, { timeout: 90000 }); await p.evaluate(() => { lb.e.pxBudget = 1e9; lb.e.setQuality('high'); lb.e.auto = false; lb.e.post.dof = 0.7; }); await p.waitForTimeout(9000);
 const only = process.argv[3];
 const shot = async (n, { pose, light = null, preview = null, ui = false, glyphs = false, labels = false, js = '', follow = null, xray = 0, wait = 3000 }) => {
   if (only && !new RegExp(only).test(n)) return;
