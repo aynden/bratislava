@@ -35,7 +35,7 @@ Every item shows its source, its age, and whether it is *observed, estimated, sc
 Needs Node 20 or newer.
 
 ```sh
-git clone https://github.com/RealMithrandir/MiniBoston && cd MiniBoston
+git clone https://github.com/RealMithrandir/living-boston && cd living-boston
 npm install
 sh tools/get-city.sh     # 196 MB of baked city, checksum verified
 npm run build

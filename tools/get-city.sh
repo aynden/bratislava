@@ -4,7 +4,7 @@
 #   tools/get-city.sh path/to/city.tar       use a file you already have
 set -e
 cd "$(dirname "$0")/.."; . deploy/city.env
-BASE=${CITY_URL:-https://github.com/RealMithrandir/MiniBoston/releases/download/city}
+BASE=${CITY_URL:-https://github.com/RealMithrandir/living-boston/releases/download/city}
 T=${1:-}; if [ -z "$T" ]; then mkdir -p release; T=release/$CITY_FILE; [ -s "$T" ] || { echo "downloading $BASE/$CITY_FILE"; curl -fL --retry 3 -o "$T.part" "$BASE/$CITY_FILE"; mv "$T.part" "$T"; }; fi
 echo "$CITY_SHA256  $T" | sha256sum -c - || { echo "checksum mismatch"; exit 1; }
 mkdir -p web/public; rm -rf web/public/city.new; mkdir web/public/city.new; tar -xf "$T" -C web/public/city.new --strip-components=1
