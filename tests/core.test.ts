@@ -61,6 +61,7 @@ describe('history', () => {
 });
 
 describe('outbound privacy', () => {
+  it('reads an empty answer as empty', async () => { const srv = createServer((_q, r) => void r.writeHead(204).end()); await new Promise<void>((f) => srv.listen(0, f)); const s = await new Http(new AbortController().signal).text(`http://localhost:${(srv.address() as any).port}/`); srv.close(); expect(s).toBe(''); });
   it('identifies generically', async () => { let ua = ''; const srv = createServer((q, r) => { ua = String(q.headers['user-agent']); r.end('ok'); }); await new Promise<void>((f) => srv.listen(0, f)); await new Http(new AbortController().signal).text(`http://localhost:${(srv.address() as any).port}/`); srv.close(); expect(ua).not.toMatch(/boston|bosmap|@/i); });
   it('has no project name or contact in any adapter request', async () => { const { readdirSync, readFileSync } = await import('node:fs'), { ROOT } = await import('../server/src/core/load.ts'); const d = ROOT + 'server/src/adapters/'; const bad = (readdirSync(d, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).filter((f) => /living[- ]?boston|bosmap/i.test(readFileSync(d + f, 'utf8'))); expect(bad).toEqual([]); });
 });

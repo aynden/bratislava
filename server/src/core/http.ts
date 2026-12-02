@@ -26,7 +26,8 @@ export class Http {
       throw new HttpError(res.status, url, ms && ms > 0 ? ms : undefined, await res.text().catch(() => ''));
     }
     const max = o.maxBytes ?? 30e6, chunks: Uint8Array[] = []; let n = 0;
-    for await (const c of res.body as any) { n += c.length; if (n > max) throw new Error(`response over ${max} bytes from ${new URL(url).host}`); chunks.push(c); }
+    // 204 and 205 carry no body at all; that is an empty answer, not a failure
+    if (res.body) for await (const c of res.body as any) { n += c.length; if (n > max) throw new Error(`response over ${max} bytes from ${new URL(url).host}`); chunks.push(c); }
     const body = Buffer.concat(chunks);
     this.lastLatency = performance.now() - t0;
     const etag = res.headers.get('etag') ?? undefined, modified = res.headers.get('last-modified') ?? undefined;

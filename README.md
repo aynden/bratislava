@@ -3,6 +3,8 @@
 **A live, three-dimensional miniature of Greater Boston, in the browser.** Trains, buses, ferries and planes move where they really are.
 The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
 
+**See it live: [boston.pja.fyi](https://boston.pja.fyi)**
+
 ![Downtown Boston, the harbor and Logan at golden hour](docs/media/skyline.jpg)
 
 It began as a question: what would a city look like if its open data were not a dashboard but a place? Boston publishes its buildings in
