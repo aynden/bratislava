@@ -6,6 +6,7 @@ import { Post } from './post.ts';
 import { depthMaterial } from './buildings.ts';
 import { SETTINGS, TIERS, guessTier, type Tier } from './device.ts';
 import { treeUniforms } from './trees.ts';
+import { MODES, MODE_FADE, type ModeId, type RenderMode } from './modes.ts';
 
 export class SoftwareOnly extends Error {}
 /** Renderer, shadow pass and frame loop. Knows nothing about data. */
@@ -14,6 +15,19 @@ export class Engine {
   private sCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2); private sRT!: THREE.WebGLRenderTarget; private sScene = new THREE.Scene();
   onFrame: ((dt: number, t: number) => void)[] = []; casters: THREE.Object3D[] = []; fps = 60; frameMs = 16; night = 0; /** 0 full day … 1 sun at or below the horizon: the grade eases its contrast */ soft = 0; exposure = 1; time = 0; tier: Tier = 'high'; gpu = ''; scale = 1; private auto = true; private slow = 0; private fast = 0; private ceiling = 3; private settle = 0; private rCam = new THREE.PerspectiveCamera(); get quality() { return this.tier; } flash = 0; paused = false;
   frustum = new THREE.Frustum();
+  /** display mode: see modes.ts. Listeners hear every change, including a fall back to the default. */
+  mode: ModeId = 'default'; onMode: ((m: RenderMode) => void)[] = []; private modeK = 0;
+  private modeTick = this.onFrame.push((dt) => this.fadeMode(dt));
+  setMode(id: ModeId): RenderMode {
+    try { const m = MODES[id]; if (!m) throw new Error('unknown mode ' + id); if (m.edges) { this.post.edges = m.edges; this.post.edgeFailed = false; } this.mode = id; }
+    catch (e) { console.warn('display mode:', e); this.mode = 'default'; }
+    const m = MODES[this.mode]; for (const f of this.onMode) { try { f(m); } catch { /* a listener must not break the switch */ } } return m;
+  }
+  private fadeMode(dt: number) {
+    if (this.post.edgeFailed) { this.post.edgeFailed = false; this.modeK = 0; if (this.mode !== 'default') this.setMode('default'); return; }
+    const to = MODES[this.mode].edges ? 1 : 0; if (this.modeK === to) return;
+    this.modeK = to ? Math.min(1, this.modeK + dt / MODE_FADE.in) : Math.max(0, this.modeK - dt / MODE_FADE.out); this.post.edgeK = this.modeK; if (this.modeK === 0) this.post.dropEdges();
+  }
   constructor(public canvas: HTMLCanvasElement, allowSoftware = false) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.autoClear = false; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false; this.r.sortObjects = true;
     const gl = this.r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''); if (guessTier(this.gpu) === 'software' && !allowSoftware) { this.r.dispose(); throw new SoftwareOnly(this.gpu); }
