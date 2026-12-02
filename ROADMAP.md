@@ -2,18 +2,17 @@
 
 ## Highest value next
 
-1. **A key for AISStream** (free). It turns the harbor on: container ships, tankers, tugs, cruise ships, sailboats. The adapter is
-   written and tested against a mock only; Boston coverage needs confirming with a real key.
-2. **MassDOT work-zone and TomTom keys** (free). Highway work zones, incidents and observed speeds. Traffic density and the
+1. **MassDOT work-zone and TomTom keys** (free). Highway work zones, incidents and observed speeds. Traffic density and the
    closure rules already consume them.
-3. **2021 LiDAR** (USGS MA_CentralEastern, on AWS). Replaces 2013-14 heights and trees outside Boston.
-4. **Power outages for Boston.** Nothing lawful and public covers Eversource today. ODIN carries National Grid only and is frozen.
-5. **Permissions worth asking for:** Amtraker, Massport (cruise and Conley schedules, Logan parking), MassDOT GoTime and cameras,
+2. **2021 LiDAR** (USGS MA_CentralEastern, on AWS). Replaces 2013-14 heights and trees outside Boston.
+3. **Power outages for Boston.** Nothing lawful and public covers Eversource today. ODIN carries National Grid only and is frozen.
+4. **Permissions worth asking for:** Amtraker, Massport (cruise and Conley schedules, Logan parking), MassDOT GoTime and cameras,
    NHL and MLB feeds, adsb.fi for public hosting.
 
 ## Look
 
-- Verify the renderer on Windows (Direct3D), Safari and integrated GPUs. Development has been on Linux with one discrete GPU.
+- Verify the renderer on Safari, Firefox and integrated GPUs. So far it has been seen in Chrome on Linux and Windows (Direct3D)
+  with discrete GPUs, and on one phone.
 - Anti-aliased ribbons for flight and vessel trails; they are one-pixel lines today.
 - Ground in the reflection pass, so quays and parks mirror too, not only buildings, bridges, lamps and vessels.
 - More landmark materials (Custom House clock, Fenway's wall, Bunker Hill Monument) and a few hand-made roofs.
@@ -38,7 +37,8 @@
 ## Engineering
 
 - WebGPU back end once it earns its place.
-- Real-device testing on integrated GPUs, iOS and Android. Measured so far: a laptop RTX 3060 and phone emulation.
+- Real-device testing on integrated GPUs, iOS and Android. Measured so far: a laptop RTX 3060 and phone emulation, plus one
+  phone tried by hand.
 - Accessibility: the feed, search and panels are keyboard reachable; the scene itself needs a described-list alternative.
 
 ## Known weaknesses

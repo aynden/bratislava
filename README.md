@@ -1,6 +1,6 @@
 # Living Boston
 
-**A live, three-dimensional miniature of Greater Boston, in the browser.** Trains, buses, ferries and planes move where they really are.
+**A live, three-dimensional miniature of Greater Boston, in the browser.** Trains, buses, ships and planes move where they really are.
 The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
 
 **See it live: [boston.pja.fyi](https://boston.pja.fyi)**
@@ -20,13 +20,13 @@ an independent experiment built with AI-assisted development.
 
 - **A real city.** 116,000 buildings and bridges from Boston's official 3D model, 640,000 more across the metro, raised with LiDAR.
   Two million trees stand where LiDAR saw canopy. Terrain, coast, streets and 74,000 street lamps are in their places.
-- **Real motion.** Around 850 MBTA vehicles, aircraft, shuttles and ferries, snapped to their tracks and routes and moved smoothly.
-  Follow any of them. Go underground and watch the subway.
+- **Real motion.** 700 to 900 MBTA vehicles, aircraft, ships, ferries and shuttles on a weekday, snapped to their tracks and routes
+  and moved smoothly. Follow any of them. Go underground and watch the subway.
 - **Real conditions.** Sun, moon, cloud, rain, snow, visibility, wind, waves and tide shape the scene. At night the harbor
   and the Charles reflect the actual skyline, light by light.
 - **A city that notices things.** A rules engine reads across sources: *"Gale warning until Mon 10:00 PM coincides with 5 fallen-tree
   reports."* Each note says whether it is observed, a correlation or an inference, and what it rests on.
-- **Breadth.** About 140 sources working with no keys: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
+- **Breadth.** About 150 sources working with no keys: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
   buoys, river gauges, whale-listening hydrophones, satellite passes, earthquakes, webcams.
 - **Also:** 48 hours of playback, search, neighborhoods, saved and shareable views, weather and time previews, ambient mode, source health.
 
@@ -67,12 +67,12 @@ services. Each source is one small file; adding one needs no core changes. Detai
 
 ## Data
 
-429 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](DATA_SOURCES.md). The main ones are the
+430 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](DATA_SOURCES.md). The main ones are the
 City of Boston, MBTA, OpenStreetMap, Overture, USGS, NOAA and the National Weather Service, adsb.fi and adsb.lol, Open-Meteo,
-Bluebikes, Cambridge and Somerville, iNaturalist and WHOI. Licenses and attribution: [DATA_LICENSES.md](DATA_LICENSES.md).
+Open Waters AIS, Bluebikes, Cambridge and Somerville, iNaturalist and WHOI. Licenses and attribution: [DATA_LICENSES.md](DATA_LICENSES.md).
 
-Free keys add more. Copy `.env.example` to `.env`: AISStream for ships in the harbor, MassDOT for work zones, TomTom for road speeds. Those
-adapters are written but have not yet run against their live services.
+Free keys add more. Copy `.env.example` to `.env`: MassDOT for work zones, TomTom for road speeds, and an MBTA key for a higher request
+limit. The work zone and road speed adapters are written but have not yet run against their live services.
 
 Privacy by design: no 311 text or photos, crime and fire records only as day-old aggregates, and no military, police, medical or
 privacy-flagged aircraft.
@@ -84,12 +84,13 @@ Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and tw
 
 ## Known limits
 
-- An alpha. Tuned on a desktop GPU and tested in Chromium on Linux; phones and integrated graphics get lighter settings but little
-  real testing. Settings shows which GPU and quality tier are in use. On a laptop with two GPUs, make sure the browser uses the fast one.
+- An alpha. Tuned on a desktop GPU and tried in Chrome on Linux and Windows and on a phone. Safari, Firefox and integrated graphics
+  get lighter settings but little real testing. Settings shows which GPU and quality tier are in use. On a laptop with two GPUs, make sure the browser uses the fast one.
 - Street cars, lit windows and some lamps are simulated. Tree species and small roofs outside Boston are stylized.
 - MBTA vehicles run 5 to 20 seconds behind, by design. Flight routes come from community schedules and can be wrong.
 - Outside Boston and Cambridge, heights date from 2013–14 LiDAR.
-- No live ships, road speeds or power outages without keys or a better source.
+- Ships are heard by volunteer receivers on shore, so coverage of the harbor varies and a vessel can drop out for a while.
+- No road speeds or work zones without keys, and no power outages for Boston without a better source.
 
 More in [ROADMAP.md](ROADMAP.md).
 
