@@ -1,0 +1,118 @@
+[
+  {
+    "id": "danube-hydro",
+    "name": "Danube & Morava live river gauges and flood forecast",
+    "provider": "Land Niederösterreich (Hydrographischer Dienst NÖ) + Open-Meteo GloFAS",
+    "category": "water",
+    "docs": "https://www.noel.gv.at/wasserstand/",
+    "endpoint": "https://www.noel.gv.at/wasserstand/kidata/maplist/MapList.json",
+    "dataType": "JSON station readings (5–15 min) + GloFAS daily discharge forecast JSON",
+    "coverage": "Danube at Devín/Thebnerstraßl (207407), Hainburg (207274), Wildungsmauer (207373) and Morava at Marchegg (207332) & Angern (207324)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "polled every 5 min (GloFAS cached 3 h)",
+    "updateFrequency": "5–15 min",
+    "observedLatency": "5–15 min behind measurement",
+    "license": "Land Niederösterreich OGD: CC BY 4.0 (raw operational data disclaimer); Open-Meteo Flood: CC BY 4.0 non-commercial",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "HTTP 200: Thebnerstraßl/Devín 90 cm, 778 m³/s, 3.9 °C (+48h forecast 184 cm / 1,330 m³/s); Hainburg 77 cm / 777 m³/s; GloFAS at (48.150, 16.940) 703.7 m³/s"
+    },
+    "limitations": "Raw unvalidated operational telemetry (ungeprüfte Rohdaten). Thebnerstraßl sits on the Austrian right bank directly opposite Devín Castle; SHMÚ's Bratislava city-center gauge (5140) is not yet on opendata.shmu.sk. Open-Meteo GloFAS requires mainstem coordinates (48.150, 16.940) because city center snaps off-channel.",
+    "adapter": "danube-hydro"
+  },
+  {
+    "id": "shmu-html-hydro",
+    "name": "SHMÚ Danube Bratislava (5140) & Devín (5130) hydrology web tables",
+    "provider": "Slovenský hydrometeorologický ústav (SHMÚ)",
+    "category": "water",
+    "docs": "https://www.shmu.sk/en/?page=1&id=hydro_vod_ba",
+    "endpoint": null,
+    "dataType": "HTML web pages",
+    "coverage": "Danube Bratislava (5140) and Devín (5130)",
+    "auth": "none",
+    "pricing": "not openly licensed",
+    "rateLimit": "n/a",
+    "updateFrequency": "hourly",
+    "observedLatency": null,
+    "license": "SHMÚ intellectual property on www.shmu.sk (opendata.shmu.sk/hydrology/ returns 404)",
+    "class": "near-real-time",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "HTML only with copyright restriction; opendata.shmu.sk/hydrology/ returned HTTP 404"
+    },
+    "limitations": "Excluded from scraping; Land Niederösterreich Devín/Thebnerstraßl (207407) provides CC BY 4.0 5-minute data right at the Devín Gate."
+  },
+  {
+    "id": "slovris",
+    "name": "SlovRIS Danube River Information Services",
+    "provider": "Dopravný úrad / SVP / KIOS ONLY, a.s.",
+    "category": "water",
+    "docs": "https://www.slovris.sk/",
+    "endpoint": null,
+    "dataType": "Web application",
+    "coverage": "Slovak Danube fairway",
+    "auth": "commercial licence",
+    "pricing": "proprietary",
+    "rateLimit": "n/a",
+    "updateFrequency": "live",
+    "observedLatency": null,
+    "license": "Proprietary commercial licence (KIOS ONLY, a.s. / Gamo a.s.)",
+    "class": "live",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "Confirmed commercial licence header in slovris.sk HTML; excluded"
+    },
+    "limitations": "Commercial software licence; not usable."
+  },
+  {
+    "id": "ehyd-web",
+    "name": "eHYD Austrian Hydrographic Yearbook & Map",
+    "provider": "BMLUK Hydrographischer Dienst Österreich",
+    "category": "water",
+    "docs": "https://ehyd.gv.at/",
+    "endpoint": null,
+    "dataType": "Historical validated hydrography CSV",
+    "coverage": "Austria (Danube basin)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "interactive web map forbids automated scraping",
+    "updateFrequency": "annual validated archive",
+    "observedLatency": null,
+    "license": "CC BY 4.0 for OGD archives; automated scraping of ehyd.gv.at web map prohibited",
+    "class": "historical",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "Historical archive only; live Danube values come from Land Niederösterreich OGD"
+    },
+    "limitations": "No real-time feed; Land NÖ Wasserstand supplies live Danube telemetry."
+  },
+  {
+    "id": "vizugy-hu",
+    "name": "Vízügy / Hydroinfo Hungary Danube gauges (Rajka)",
+    "provider": "OVF Hungary",
+    "category": "water",
+    "docs": "https://www.hydroinfo.hu/",
+    "endpoint": null,
+    "dataType": "Legacy HTML pages",
+    "coverage": "Hungarian Danube downstream of Bratislava",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "no documented API",
+    "updateFrequency": "hourly",
+    "observedLatency": null,
+    "license": "Unspecified HTML; hydroinfo.hu sets noindex",
+    "class": "near-real-time",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "vizugy.hu failed TLS verification (missing intermediate CA); hydroinfo.hu has no JSON/CSV API"
+    },
+    "limitations": "No clean machine-readable API."
+  }
+]

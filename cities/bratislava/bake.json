@@ -1,0 +1,53 @@
+{
+  "osm": "https://download.geofabrik.de/europe/slovakia-latest.osm.pbf",
+  "gtfs": [
+    "https://www.arcgis.com/sharing/rest/content/items/aba12fd2cbac4843bc7406151bc66106/data"
+  ],
+  "fresh": [
+    "Dunaj",
+    "Donau",
+    "Malý Dunaj",
+    "Morava",
+    "Zlaté piesky",
+    "Draždiak",
+    "Kuchajda",
+    "Štrkovecké",
+    "Vajnorské",
+    "Rusovecké",
+    "Zemník",
+    "prístav",
+    "rameno"
+  ],
+  "dense": [
+    "Staré Mesto",
+    "Ružinov",
+    "Petržalka",
+    "Nové Mesto",
+    "Karlova Ves",
+    "Dúbravka",
+    "Rača",
+    "Vrakuňa",
+    "Podunajské Biskupice",
+    "Devínska Nová Ves"
+  ],
+  "landmarks": [
+    ["Bratislavský hrad|Bratislava Castle", "stone", 9],
+    ["Katedrála svätého Martina|Dóm sv\\.? Martina", "stone", 3],
+    ["Most SNP|UFO", "structure", 9],
+    ["Kostol svätej Alžbety|Modrý kostol", "civic", 2],
+    ["Grasalkovičov palác|Prezidentský palác", "civic", 9],
+    ["Slovenský rozhlas|Rozhlas a televízia Slovenska", "modern", 0],
+    ["Slavín", "structure", 9],
+    ["Televízna veža na Kamzíku|Kamzík", "structure", 6],
+    ["Eurovea Tower", "glass", 2],
+    ["Sky\\s*Park", "modern", 9],
+    ["Nivy Tower|Národná banka Slovenska|VÚB|Tower 115|Aupark Tower|Twin City", "glass", 2],
+    ["Panorama (City|Towers|Business)|Klingerka", "glass", 0],
+    ["Primaciálny palác|Mirbachov palác|Apponyiho palác|Esterházyho palác|Pálf+y?ho palác|Letný arcibiskupský", "civic", 0],
+    ["Reduta|Slovenské národné divadlo|Stará radnica|Universitas Istropolitana", "stone", 0],
+    ["Michalská brána|Kostol.*(Zvestovania|Klarisiek|Jána z Mathy|Najsvätejšieho Spasiteľa|Mikuláša)", "stone", 3],
+    ["Hrad Devín|\\bDevín\\b", "stone", 0],
+    ["Starý most|Most Apollo|Most La[n]?franconi|Prístavný most|Lužný most", "structure", 9],
+    ["Danubiana|Slovenská národná galéria", "modern", 9]
+  ]
+}

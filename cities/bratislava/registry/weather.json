@@ -1,0 +1,96 @@
+[
+  {
+    "id": "weather-now",
+    "name": "Current Bratislava weather (LZIB METAR, SHMÚ 1-min AWS, Open-Meteo)",
+    "provider": "NOAA Aviation Weather / SHMÚ OpenData / Open-Meteo",
+    "category": "weather",
+    "docs": "https://opendata.shmu.sk/README.txt",
+    "endpoint": "https://aviationweather.gov/api/data/metar?ids=LZIB&format=json",
+    "dataType": "METAR JSON + SHMÚ 1-min AWS JSON + Open-Meteo model fallback",
+    "coverage": "Bratislava Airport (LZIB) and 5 SHMÚ Bratislava-area stations (Koliba, Letisko, Mlynská dolina, Malý Javorník, Pezinok)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "polled every 5 min",
+    "updateFrequency": "5 min (SHMÚ AWS) / 30 min (LZIB METAR)",
+    "observedLatency": "2–10 min behind observation",
+    "license": "NOAA METAR: US Public Domain; SHMÚ OpenData: CC BY 4.0; Open-Meteo: CC BY 4.0 non-commercial",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "HTTP 200: LZIB METAR (3°C, 270° 15 kt, Q1017 -RA) + SHMÚ OpenData aws1min (94 SK stations, 5 Bratislava-area stations live)"
+    },
+    "limitations": "Upper cloud bands and hourly precipitation rates fall back to Open-Meteo when not reported by METAR/AWS.",
+    "adapter": "weather-now"
+  },
+  {
+    "id": "meteoalarm-sk",
+    "name": "MeteoAlarm Slovakia weather warnings (SHMÚ)",
+    "provider": "EUMETNET MeteoAlarm / SHMÚ",
+    "category": "weather",
+    "docs": "https://feeds.meteoalarm.org/",
+    "endpoint": "https://feeds.meteoalarm.org/api/v1/warnings/feeds-slovakia",
+    "dataType": "CAP-derived JSON warnings",
+    "coverage": "Bratislava (EMMA_ID SK100) and surrounding region (Malacky SK106, Pezinok SK107, Senec SK108)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "polled every 5 min",
+    "updateFrequency": "5–15 min",
+    "observedLatency": "0.5 s HTTP",
+    "license": "CC BY 4.0 equivalent (MeteoAlarm / SHMÚ attribution)",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "HTTP 200 (262 KB JSON): 101 active Slovakia alerts across 64 EMMA areas including SK100 Bratislava"
+    },
+    "limitations": "Warnings are district-wide without sub-city polygons.",
+    "adapter": "meteoalarm-sk"
+  },
+  {
+    "id": "shmu-cap-direct",
+    "name": "SHMÚ OpenData direct CAP v1.2 weather alerts",
+    "provider": "Slovenský hydrometeorologický ústav (SHMÚ)",
+    "category": "weather",
+    "docs": "https://opendata.shmu.sk/meteorology/weather/alerts/metadata/CAP-v1.2.html",
+    "endpoint": "https://opendata.shmu.sk/meteorology/weather/alerts/cap/",
+    "dataType": "CAP v1.2 XML files",
+    "coverage": "Slovakia",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "no registration",
+    "updateFrequency": "event-driven",
+    "observedLatency": "minutes",
+    "license": "CC BY 4.0",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "HTTP 200: daily timestamped directories with sk.shmu.meteo.alert.*.cap.xml files"
+    },
+    "limitations": "Covered more ergonomically in bilingual SK/EN JSON by meteoalarm-sk."
+  },
+  {
+    "id": "shmu-webcams",
+    "name": "SHMÚ Bratislava-Koliba weather webcams",
+    "provider": "Slovenský hydrometeorologický ústav (SHMÚ)",
+    "category": "weather",
+    "docs": "https://www.shmu.sk/sk/?page=1&id=webkamery",
+    "endpoint": null,
+    "dataType": "JPEG images on main website",
+    "coverage": "Bratislava-Koliba (SW and NE views)",
+    "auth": "none",
+    "pricing": "not openly licensed",
+    "rateLimit": "n/a",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Copyright SHMÚ (main website images not published under opendata.shmu.sk CC BY 4.0)",
+    "class": "live",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-09",
+      "result": "Images exist on www.shmu.sk/data/datawebcam/hdcam14, excluded due to main-site copyright notice"
+    },
+    "limitations": "Not hosted on opendata.shmu.sk; not embedded without explicit permission."
+  }
+]

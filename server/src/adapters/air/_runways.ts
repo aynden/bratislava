@@ -14,7 +14,8 @@ export const RUNWAYS: RunwayEnd[] = PAIRS.flatMap(([a, alat, alon, b, blat, blon
 export interface Fix { lat: number; lon: number; alt: number; track: number; gs: number; vr: number }
 /** Which runway, if any, this low fix is flying an approach to or climbing out from. */
 export function classify(f: Fix): { op: 'arr' | 'dep'; rwy: string } | undefined {
-  if (f.alt > 1100 || f.gs < 45) return;
+  const agl = f.alt - (AIRPORT?.groundM ?? 0);
+  if (agl > 1100 || f.gs < 45) return;
   let best: { op: 'arr' | 'dep'; rwy: string; score: number } | undefined;
   for (const r of RUNWAYS) {
     const turn = Math.abs(((f.track - r.hdg + 540) % 360) - 180);
@@ -22,7 +23,7 @@ export function classify(f: Fix): { op: 'arr' | 'dep'; rwy: string } | undefined
     const d = distM(r.lat, r.lon, f.lat, f.lon), brg = bearing(r.lat, r.lon, f.lat, f.lon) - r.hdg, k = Math.PI / 180;
     const along = d * Math.cos(brg * k), cross = Math.abs(d * Math.sin(brg * k)); // along: metres past the threshold
     // final approach: before the threshold, descending or very low, near a 3 degree path
-    if (along < 300 && along > -16000 && f.vr < 1 && f.alt < -along * 0.075 + 160 && cross < 180 + -along * 0.02) {
+    if (along < 300 && along > -16000 && f.vr < 1 && agl < -along * 0.075 + 160 && cross < 180 + -along * 0.02) {
       const s = cross + turn * 25; if (!best || s < best.score) best = { op: 'arr', rwy: r.id, score: s };
     }
     // initial climb: past most of the runway, climbing

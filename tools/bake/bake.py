@@ -538,7 +538,7 @@ def building_tile(tx, ty):
             elif BAREA[k] < 45: h = 3.4
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
-        h = float(np.clip(h, 2.6, 120)); r = rnd01(x, n)
+        h = float(np.clip(h, 2.6, 255)); r = rnd01(x, n)
         lm = landmark(nm)
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
@@ -671,6 +671,20 @@ if __name__ == '__main__':
         if name and c <= 5:
             p = g.interpolate(.5, normalized=True); k = (name, round(p.x / 2500), round(p.y / 2500))
             if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), city=CITY_ID), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    meta = dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), city=CITY_ID, sea=bool(ocean))
+    if not ocean and W_ITEMS:
+        mid_box = box(-5000, -5000, 5000, 5000)
+        cand = [w for w in W_ITEMS if w[0].intersects(mid_box)] or W_ITEMS
+        big_w = max(cand, key=lambda w: w[0].area)
+        if big_w[1] is not None:
+            wy = float(big_w[1])
+        else:
+            ext = big_w[0].exterior if big_w[0].geom_type == 'Polygon' else big_w[0].geoms[0].exterior
+            wc = shapely.get_coordinates(ext)
+            near = wc[(wc[:, 0] ** 2 + wc[:, 1] ** 2) < 5000 ** 2]
+            pts_w = near if len(near) >= 10 else wc
+            wy = float(np.median(np.maximum(bil(LOWG, pts_w[:, 0], pts_w[:, 1]) - 0.4, 0.75)))
+        meta['waterY'] = round(wy, 1)
+    json.dump(meta, open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

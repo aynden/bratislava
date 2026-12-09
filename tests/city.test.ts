@@ -76,6 +76,11 @@ describe('files', () => {
     for (const s of [undefined, 'north', 'south', 'evergreen']) expect(ok(s)).toBe(true);
     for (const s of ['tropical', 'South', true, '']) expect(ok(s)).toBe(false);
   });
+  it('takes the two unit systems and no other', () => {
+    const base = JSON.parse(readFileSync(join(ROOT, 'cities/seattle/city.json'), 'utf8')), ok = (units: unknown) => { try { check({ ...base, units }, 'seattle'); return true; } catch { return false; } };
+    for (const u of [undefined, 'metric', 'imperial']) expect(ok(u)).toBe(true);
+    for (const u of ['si', 'Metric', true, '']) expect(ok(u)).toBe(false);
+  });
   it('credits the engine and the list of cities by https addresses', () => { for (const u of [ENGINE.repo, ENGINE.world[1]]) expect(new URL(u).protocol).toBe('https:'); });
 });
 

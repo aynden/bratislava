@@ -49,6 +49,8 @@ export interface City {
    * grass stays green.
    */
   seasons?: 'north' | 'south' | 'evergreen';
+  /** Display units for temperatures, speeds, heights, areas and clock. Left out, imperial (Fahrenheit, mph, ft, 12-hour clock). */
+  units?: 'metric' | 'imperial';
   view: { open: Pose; openPhone?: Pose };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
@@ -69,8 +71,8 @@ export interface City {
     credits?: (string | [string, string])[];
     /** who runs this, and what it is not */
     standing?: string;
-    /** the local name of the bike share, and of any layer in the Layers panel by its id */
-    bikeshare?: string; layers?: Record<string, string>;
+    /** the local name of the bike share, of any layer in the Layers panel by its id, and of layer groups by heading */
+    bikeshare?: string; layers?: Record<string, string>; groups?: Record<string, string>;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
   };
@@ -139,6 +141,7 @@ export function check(c: any, id: string): City {
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
+  if (c.units !== undefined && !['metric', 'imperial'].includes(c.units)) bad('"units" is "metric" or "imperial"');
   return c as City;
 }
 
