@@ -10,10 +10,11 @@ data/
 *.db
 *.db-*
 *.log
-# secrets
+# secrets & local compose overrides
 .env
 .env.*
 !.env.example
+compose.override.yml
 # scratch and editors
 shots/
 __pycache__/
