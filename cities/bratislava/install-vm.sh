@@ -150,7 +150,11 @@ if command -v node >/dev/null 2>&1; then
 fi
 if [ "$NEED_NODE" -eq 1 ]; then
   say "Installing Node.js 22 LTS"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
+  if [ -n "$SUDO" ]; then
+    curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
+  else
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  fi
   $SUDO apt-get install -yq nodejs
 fi
 
