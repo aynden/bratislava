@@ -1,176 +1,83 @@
-# Living Boston
+# Living Bratislava
 
-**A miniature Boston that runs on the real city's data.** Trains, buses, ships and planes move where they really are.
-The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
+**A live, three-dimensional miniature of Bratislava in the browser.** Trams, trolleybuses, buses, trains, Danube river ships and planes move where they really are. The Danube level and water temperature come from live river gauges. Dusk falls when the sun sets over the Little Carpathians.
 
-**See it live: [boston.pja.fyi](https://boston.pja.fyi)**
+![Bratislava Castle, Most SNP, Old Town, the Danube and Downtown at golden hour](docs/media/bratislava/skyline.jpg)
 
-By [Philip Anderson](https://pja.fyi). Part of [Living World](https://world.pja.fyi), a globe of places other people have built.
-
-![Downtown Boston, the harbor and Logan at golden hour](docs/media/skyline.jpg)
-
-It began as a question: what would a city look like if its open data were not a dashboard but a place? Boston publishes its buildings in
-3D, its trains by the second, its potholes, permits and tides. Living Boston puts them in one scene you can look at for an hour. It is
-an independent experiment built with AI-assisted development.
+It began with a question from [Living Boston](https://github.com/RealMithrandir/living-boston): what would a city look like if its open data were not a dashboard, but a place? Living Bratislava brings together Bratislava's buildings, historic plans, underground utility networks, transit schedules, river hydrology, weather stations, bike share and live river/air traffic in one continuous 3D scene.
 
 | | |
 |---|---|
-| ![Back Bay after dark](docs/media/night.jpg) | ![A JetBlue A320 near Logan](docs/media/logan.jpg) |
-| ![Trains in the tunnels under downtown](docs/media/underground.jpg) | ![Snow preview over Beacon Hill](docs/media/snow.jpg) |
-| ![An 1890 atlas of Back Bay under today's buildings](docs/media/past.jpg) | ![Trinity Church with its public record](docs/media/record.jpg) |
-| ![Back Bay in 1880, on the atlas of 1874](docs/media/year.jpg) | ![The Freedom Trail at Boston Common, with the rangers' narration](docs/media/tour.jpg) |
+| ![Bratislava Castle, St. Martin's Cathedral and Most SNP / UFO](docs/media/bratislava/castle.jpg) | ![Downtown Sky Park, Eurovea Tower and New SND at night](docs/media/bratislava/night.jpg) |
+| ![Old Town, Castle Hill, Most SNP and the Danube waterfront](docs/media/bratislava/past.jpg) | ![Snow preview over Old Town and Castle Hill](docs/media/bratislava/snow.jpg) |
 
 ## What it does
 
-- **A real city.** 116,000 buildings and bridges from Boston's official 3D model, 640,000 more across the metro, raised with LiDAR.
-  Two million trees stand where LiDAR saw canopy. Terrain, coast, streets and 74,000 street lamps are in their places.
-- **Real motion.** 700 to 900 MBTA vehicles, aircraft, ships, ferries and shuttles on a weekday, snapped to their tracks and routes
-  and moved smoothly. Follow any of them. Go underground and watch the subway.
-- **Real conditions.** Sun, moon, cloud, rain, snow, visibility, wind, waves and tide shape the scene. At night the harbor
-  and the Charles reflect the actual skyline, light by light.
-- **A city that notices things.** A rules engine reads across sources: *"Gale warning until Mon 10:00 PM coincides with 5 fallen-tree
-  reports."* Each note says whether it is observed, a correlation or an inference, and what it rests on.
-- **A record for every building.** Click one of Boston's 116,000 buildings: when it was built, what it is, its size, owner of record,
-  assessed value, landmark status, style and makers from the state's historic inventory, energy use, and any project planned for it.
-  837 of them also open with what Wikipedia says and a picture.
-- **Tours.** Seven National Park Service tours, the Freedom Trail and the Black Heritage Trail among them: the camera goes stop to stop
-  while the rangers' narration plays, with each stop's story and picture beside it.
-- **Ride along.** Pick any bus, train, ferry or plane and ride behind it as it turns; the ground opens when a train goes into a tunnel.
-- **The city in a year.** One slider from 1800 to what is to come. Buildings appear in the year they were built, the atlas of the time
-  lies under them, and one step past today shows what is approved. Press play to watch Boston fill in.
-- **The ground in the past.** Lay a historic atlas or an air photograph under today's buildings: 133 atlases from 1798 to 1938 and
-  seven sets of air photographs from the 1990s to 2025, chosen in the time panel for the place in view.
-- **The city to come.** Switch on the 344 buildings that are approved or rising, from the City's own 3D models: approved in blue, under
-  construction in amber, each with its project.
-- **Under the city.** Switch on the shoreline before the land was filled, the lots standing on wood pilings, 800 groundwater wells
-  with their latest readings, road tunnels, the power grid's backbone, and where a 1% flood reaches after 9, 21 and 36 inches of sea level rise.
-- **Breadth.** 182 sources in use, 153 of them live feeds that need no key: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
-  buoys, river gauges, whale-listening hydrophones, satellite passes, earthquakes, webcams.
-- **Also:** 48 hours of playback, search, neighborhoods, saved and shareable views, weather and time previews, ambient mode, source health.
+- **A real 3D city.** **167,981** buildings across all **17 official Bratislava boroughs** (*mestské časti*), built from OpenStreetMap, Overture Maps and elevation data, with **5,504** multi-volume 3D `building:part` structures, **573,000+** trees, **29,650** street lamps and European road markings. Iconic landmarks feature multi-part architectural geometry — including **Bratislavský hrad** (four corner towers and open courtyard), **Dóm sv. Martina**, **Most SNP & UFO**, **Slovenský rozhlas**, **Kamzík TV Tower**, **Slavín**, **Modrý kostolík**, **Michalská veža**, and the **New Slovak National Theatre (SND)**.
+- **Real motion on real rails and streets.**
+  - **DPB MHD Bratislava** trams, trolleybuses and buses (from the City's CC BY 4.0 GTFS schedule, honestly marked *scheduled*) routed along the real OpenStreetMap / OpenRailwayMap rail and road network (including *Tunel pod hradom*), with **580** clickable stops showing live upcoming departures, plus **DPB service disruptions** RSS.
+  - **ŽSR Slovak & regional trains** (ZSSK, RegioJet, Leo Express, ÖBB) routed along Bratislava's railway corridors (including *Lamačský tunel*) with 23 local stations.
+  - **Danube river ships** (live AIS vessels floating along the sloping Danube from Devín to Čunovo) and **live aircraft** around M. R. Štefánik Airport (`LZIB` / `BTS`) and the Vienna corridor.
+- **Real conditions.** Sun, moon, cloud, rain, snow, visibility and wind driven by live **`LZIB` METAR**, **SHMÚ 1-minute weather stations** (Koliba, Letisko, Malý Javorník, Pezinok) and **EUMETNET MeteoAlarm Slovakia** warnings, alongside live **Danube & Morava river gauges** at Devín/Thebnerstraßl and Hainburg (level, discharge, water temperature and 48-hour forecast).
+- **A city that notices things.** A rules engine reads across sources in real time — flagging Danube surges, wind warnings coinciding with DPB disruptions, air-quality inversions, and large vessels passing central Bratislava.
+- **A record for every building.** **110,230** matched building records combining OSM metadata, **903** Pamiatkový úrad SR National Cultural Monuments, **631** municipal heritage sites (*Pamätihodnosti Bratislavy*), and **1,594** Wikidata/Wikipedia links with summaries and photos.
+- **The city in a year (1765–2026).** Scrub through **73,985** dated buildings from historical monuments to modern towers.
+- **The ground in the past.** Lay **14 georeferenced historic maps of Pressburg / Bratislava (1742–1940)** from the *Archív mesta Bratislavy* directly beneath today's buildings.
+- **Under the city.** Toggle **8 CC BY 4.0 / OSM overlays**: underground utility tunnels (*kolektory*), water mains, gas mains, district heating, road & tram tunnels, heritage protection zones, critical flood hotspots and *Lost Bratislava* sites.
+- **Guided tours.** Three curated tours (21 stops) with photography: *Royal Coronation Path & Old Town*, *From Socialist Modernism to the New Skyline*, and *Danube, Roman Frontier & Little Carpathians*.
+- **City life & sensors.** **640** live bike-share stations (nextbike, WhiteBikes, Slovnaft BAjk), **23** automated municipal cyclist/pedestrian/vehicle counters, **Sensor.Community** & **Open-Meteo** air quality, **Visit Bratislava / BKIS / Bratislava.sk** cultural & civic events, **EMSC / USGS** earthquakes, **iNaturalist** sightings, satellites and Castle webcam.
 
-Every item shows its source, its age, and whether it is *observed, estimated, scheduled, historical* or *simulated*.
+Every item shows its source, its age, and whether it is *observed*, *estimated*, *scheduled*, *historical* or *simulated*.
 
-## Run it
+## Run it on a VM (Docker — Recommended)
 
-Needs Node 22.12 or newer. Node 20.19 and later 20 releases also work.
+On a fresh Ubuntu or Debian VM with a public IP (2+ GB RAM, ~2 GB free disk for the one-time bake):
 
 ```sh
-git clone https://github.com/RealMithrandir/living-boston && cd living-boston
+git clone https://github.com/aynden/bratislava.git
+cd bratislava
+bash cities/bratislava/install-vm.sh
+```
+
+The interactive installer installs Docker, Node.js 22 and `uv`, lets you choose how to expose the site (domain with automatic HTTPS via Caddy, direct public IP HTTP, Cloudflare Tunnel, or localhost), bakes the 3D tiles once (~10–15 min), configures UFW, and starts Docker Compose.
+
+To update later:
+
+```sh
+git pull
+CITY=bratislava npm run bake        # ~5 min with cached downloads (only needed when tiles/routes change)
+docker compose up -d --build        # add --profile caddy or --profile tunnel if enabled
+```
+
+## Run it locally
+
+Needs Node 22.12+ (or Node 20.19+) and [uv](https://docs.astral.sh/uv/) for baking:
+
+```sh
+git clone https://github.com/aynden/bratislava.git && cd bratislava
 npm install
-sh tools/get-city.sh     # about 200 MB of baked city, checksum verified
-npm run build
-npm start                # http://localhost:8787
+echo "CITY=bratislava" > .env
+CITY=bratislava npm run bake        # builds ~42 MB of 3D tiles + all 6 Bratislava side layers
+CITY=bratislava npm run build
+CITY=bratislava npm start           # http://localhost:8787
 ```
 
-No keys are needed. `npm run dev` gives hot reload on port 5173.
-
-**Rebuild the city yourself** instead of downloading it: `npm run bake`. For Boston it fetches OpenStreetMap, Overture, the City's 3D
-scene layer and USGS LiDAR (about 3 GB), and takes about 15 minutes and 10 GB of memory. Needs [uv](https://docs.astral.sh/uv/).
-
-**Deploy it** on a small server with Docker and Cloudflare: [docs/DEPLOY.md](docs/DEPLOY.md). Measured: 400 live viewers use under 7% of one
-core and 120 MB of memory.
-
-## How it works
-
-```
- public sources ──► adapters ──► store ──► one shared stream ──► browser
-                       │           ├──► rules ──► observations
-                       │           └──► SQLite history
- OSM · 3D model · LiDAR ──► bake ──► 200 MB of compressed tiles ──► browser
-```
-
-Beside the tiles sit three small layers a city may bake: a record for each building, lines such as an old shoreline or a flood line, and a
-list of maps of earlier years, whose tiles the server relays from their makers.
-
-Three.js with hand-written shaders, one Node process, SQLite, server-sent events. No map library, no UI framework, no external
-services. Each source is one small file; adding one needs no core changes. Everything about Boston is in `cities/boston/`. Details: [ARCHITECTURE.md](ARCHITECTURE.md),
-[writing an adapter](docs/ADAPTERS.md).
-
-## Data
-
-447 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](cities/boston/DATA_SOURCES.md). The main ones are the
-City of Boston, MBTA, OpenStreetMap, Overture, USGS, NOAA and the National Weather Service, adsb.fi and adsb.lol, Open-Meteo,
-Open Waters AIS, Bluebikes, Cambridge and Somerville, iNaturalist and WHOI, and for the records, old maps and what lies under the city: Boston's
-assessor, MassGIS, the Massachusetts Historical Commission, the Boston Groundwater Trust and the Leventhal Map & Education Center. Licenses and attribution: [DATA_LICENSES.md](DATA_LICENSES.md).
-
-Free keys add more. Copy `.env.example` to `.env`: a National Park Service key for park events, MassDOT for work zones, TomTom for road
-speeds, and an MBTA key for a higher request limit. The work zone and road speed adapters are written but have not yet run against their live services.
-
-Privacy by design: no 311 text or photos, crime and fire records only as day-old aggregates, and no military, police, medical or
-privacy-flagged aircraft. Building records
-show what the City's assessor publishes, the owner of record and assessed value included, but not the owner's mailing address.
-
-## Other cities
-
-People are building this for other places. They are on a globe at [Living World](https://world.pja.fyi). Add yours to
-[the list](https://github.com/RealMithrandir/living-world#add-a-city), or ask for one. Questions and progress go in
-[Discussions](https://github.com/RealMithrandir/living-boston/discussions).
-
-A city is one folder, `cities/<id>/`, and the engine around it names no place. To start yours:
-
-```sh
-npm run new-city -- seattle "Seattle" 47.6062 -122.3321
-CITY=seattle npm run bake      # buildings, terrain, water and streets from worldwide open data
-CITY=seattle npm run dev
-```
-
-That gives your streets with live aircraft, ships, weather, satellites, earthquakes and wildlife on the first day, with no code.
-Transit that publishes GTFS-realtime is one entry in a file. The rest is local feeds, one small file each:
-**[docs/NEW_CITY.md](docs/NEW_CITY.md)**. `cities/boston/` is the full example and `cities/seattle/` the small one.
-
-A fork that only adds its own folder pulls engine updates without conflicts. The worldwide bake was adapted from the one in
-[living-kerry](https://github.com/seanhorgan/living-kerry) and [living-dublin](https://github.com/seanhorgan/living-dublin).
-
-Each city keeps its own data terms: carry the OpenStreetMap attribution with the tiles and read the terms of your local feeds. The
-default aircraft feed is for personal, non-commercial use.
-
-### If you fork it
-
-Two things I ask:
-
-- **Keep the credit.** About shows "Built on Living Boston" and "Part of Living World" for every city. It is one line, and it is
-  how people find the other places.
-- **Add your place to Living World.** Send a pull request or open an issue on
-  [its list](https://github.com/RealMithrandir/living-world#add-a-city), and it joins the globe at
-  [world.pja.fyi](https://world.pja.fyi). You can show your own name and link there.
-
-Write your own words too. Your city's title, description and link preview come from `cities/<id>/city.json`, with your name (`by`)
-and an email signup if you want one (`newsletter`). Boston's description and numbers are Boston's: the counts in this README are
-checked against Boston's registry and will not be right for another place.
+No API keys are required. Use `CITY=bratislava npm run dev` for hot reload on port `5173`. If a pre-baked tiles release is pinned in `cities/bratislava/tiles.env`, you can download the tiles in seconds with `CITY=bratislava sh tools/get-city.sh` instead of baking.
 
 ## Using it
 
-Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and twist. Click anything; double-click a vehicle to ride along.
-`/` search · `L` layers · `P` places · `T` time and playback · `U` underground · `M` ambient · `H` hide interface · `?` about
+Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and twist. Click any building, stop or vehicle; double-click a vehicle to ride along.
 
-Click a building for its record, and a vehicle to follow it or ride along. Tours are in the places panel (`P`). The layers panel has a group, Under the city, that is off until you switch it on. The time panel has
-a slider, The city in a year; a chooser, The ground in the past, listing the old maps that cover the place in view; and a switch,
-The city to come.
+`/` search · `L` layers · `P` places & tours · `T` time, playback & historic maps · `U` underground · `M` ambient · `H` hide interface · `?` about
 
-## Known limits
+## Data & Privacy
 
-- An alpha. Tuned on a desktop GPU and tried in Chrome on Linux and Windows and on a phone. Safari, Firefox and integrated graphics
-  get lighter settings but little real testing. Settings shows which GPU and quality tier are in use. On a laptop with two GPUs, make sure the browser uses the fast one.
-- Street cars, lit windows and some lamps are simulated. Tree species and small roofs outside Boston are stylized.
-- MBTA vehicles run 5 to 20 seconds behind, by design. Flight routes come from community schedules and can be wrong.
-- Outside Boston and Cambridge, heights date from 2013–14 LiDAR.
-- Building records are Boston's only so far, and are kept by lot: a garage shows its house's record. Years before 1940 are often the
-  assessor's round guess, shown as "c. 1900".
-- In a past year, a building shows from the year the assessor gives its lot, which for old buildings is often a round guess and
-  sometimes the year of a rebuilding. Buildings with no recorded year, and everything outside Boston, always show. Streets, trees and
-  traffic are today's, and an old map stays bright at night.
-- Buildings to come stand among today's, including any they will replace, and cast no shadows.
-- The lines under the city are thin and cannot be clicked yet. Water mains, sewers, gas mains and local power lines are absent because
-  nobody publishes them.
-- Ships are heard by volunteer receivers on shore, so coverage of the harbor varies and a vessel can drop out for a while.
-- No road speeds or work zones without keys, and no power outages for Boston without a better source.
+52 Bratislava and worldwide sources were investigated and documented — including restricted/unavailable feeds — in **[cities/bratislava/DATA_SOURCES.md](cities/bratislava/DATA_SOURCES.md)**. Major open sources include the City of Bratislava (`data.bratislava.sk`, CC BY 4.0), Dopravný podnik Bratislava (DPB GTFS, CC BY 4.0), ŽSR Slovak Railways (GTFS, CC-BY-1.0), Archív mesta Bratislavy, Pamiatkový úrad SR (CC BY 4.0), SHMÚ OpenData (CC BY 4.0), Land Niederösterreich (CC BY 4.0), nextbike (CC0), WhiteBikes, Slovnaft BAjk, Sensor.Community (ODbL/CC BY 4.0), OpenStreetMap, Overture Maps, Open-Meteo, NOAA Aviation Weather, adsb.fi / adsb.lol, Open Waters AIS, EMSC/USGS and iNaturalist.
 
-More in [ROADMAP.md](ROADMAP.md).
+Licenses and attribution: **[DATA_LICENSES.md](DATA_LICENSES.md)**. Architecture and adapter guide: **[ARCHITECTURE.md](ARCHITECTURE.md)**, **[docs/ADAPTERS.md](docs/ADAPTERS.md)**.
 
-## Development
+## Credits
 
-`npm test` · `npm run typecheck` · `npm run probe -- '^mbta' 20` runs adapters against the real feeds · `npm run registry` rewrites the
-source report from a running server · `tools/dev/` has screenshot, load, soak and film tools (Chromium via `npx playwright install chromium`).
+**Living Bratislava** is built on **[Living Boston](https://github.com/RealMithrandir/living-boston)** ([boston.pja.fyi](https://boston.pja.fyi)) by [Philip Anderson](https://pja.fyi), and is part of the **[Living World](https://world.pja.fyi)** ecosystem of open-data 3D cities.
 
-Code is [MIT](LICENSE). Data keeps its own licenses. Not affiliated with or endorsed by the MBTA, the City of Boston or any data provider.
-Not for navigation or safety decisions.
+Code is MIT licensed. Data keeps its own licenses. Not affiliated with or endorsed by the City of Bratislava, Dopravný podnik Bratislava (DPB), ŽSR, SHMÚ, or any data provider. Not for navigation, safety, or travel decisions.
