@@ -81,6 +81,11 @@ describe('files', () => {
     for (const u of [undefined, 'metric', 'imperial']) expect(ok(u)).toBe(true);
     for (const u of ['si', 'Metric', true, '']) expect(ok(u)).toBe(false);
   });
+  it('takes the two road styles and no other', () => {
+    const base = JSON.parse(readFileSync(join(ROOT, 'cities/seattle/city.json'), 'utf8')), ok = (roads: unknown) => { try { check({ ...base, roads }, 'seattle'); return true; } catch { return false; } };
+    for (const r of [undefined, 'european', 'american']) expect(ok(r)).toBe(true);
+    for (const r of ['uk', 'European', true, '']) expect(ok(r)).toBe(false);
+  });
   it('credits the engine and the list of cities by https addresses', () => { for (const u of [ENGINE.repo, ENGINE.world[1]]) expect(new URL(u).protocol).toBe('https:'); });
 });
 

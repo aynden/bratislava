@@ -7,6 +7,7 @@
   "description": "A live 3D miniature of Bratislava along the Danube — trams, river ships, flights, historic Pressburg atlases, and real city data.",
   "tz": "Europe/Bratislava",
   "units": "metric",
+  "roads": "european",
   "seasons": "north",
   "center": { "lat": 48.1438, "lon": 17.1095 },
   "bounds": { "south": 48.0, "west": 16.93, "north": 48.27, "east": 17.3 },

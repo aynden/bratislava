@@ -20,7 +20,7 @@
       "at": "2026-12-09",
       "result": "HTTP 200 (6.05 MB zip): 91 routes (5 tram, 15 trolleybus, 71 bus), 1,374 stops, 36,286 trips, valid 2026-12-07..2027-12-31"
     },
-    "limitations": "Strictly timetable-interpolated (basis: scheduled) because DPB/IDS BK does not publish an open GTFS-RT vehicle position feed. DPB shapes.txt uses simplified stop-to-stop paths.",
+    "limitations": "Strictly timetable-interpolated (basis: scheduled) because DPB/IDS BK does not publish an open GTFS-RT vehicle position feed. Vehicles and ribbons are snapped to OpenStreetMap / OpenRailwayMap tram rails and road networks at bake time.",
     "adapter": "dpb-scheduled"
   },
   {
@@ -72,27 +72,28 @@
     "adapter": "dpb-alerts"
   },
   {
-    "id": "zsr-gtfs-static",
-    "name": "ŽSR Slovak Railways static timetable (GTFS)",
+    "id": "zsr-scheduled",
+    "name": "ŽSR Slovak Railways scheduled trains & stations (GTFS)",
     "provider": "Železnice Slovenskej republiky (via data.slovensko.sk)",
     "category": "transit",
     "docs": "https://data.slovensko.sk/datasety/ebeeedf1-aca2-451a-bdc0-35d536714888",
     "endpoint": "https://data.slovensko.sk/download?id=57827444-bb2e-4839-b1af-02241179a526",
-    "dataType": "Static GTFS zip",
-    "coverage": "All rail operators in Slovakia (ZSSK, RegioJet, Leo Express)",
+    "dataType": "Static GTFS zip interpolated along OSM railway=rail tracks",
+    "coverage": "All rail operators serving Bratislava (ZSSK, RegioJet, Leo Express, ÖBB Railjet)",
     "auth": "none",
     "pricing": "free",
-    "rateLimit": "daily",
-    "updateFrequency": "periodic timetable updates",
-    "observedLatency": null,
+    "rateLimit": "downloaded once per 24 h",
+    "updateFrequency": "periodic timetable updates; positions interpolated every 15 s",
+    "observedLatency": "static timetable (not live GPS)",
     "license": "CC-BY-1.0 (data.slovensko.sk)",
     "class": "scheduled",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
-      "at": "2026-12-09",
-      "result": "HTTP 200 (282 KB zip): 7 agencies, 886 stops, 2,234 routes (one route per train), 2,469 trips, no shapes.txt"
+      "at": "2026-12-10",
+      "result": "HTTP 200 (282 KB zip): 7 agencies, 886 stops (23 in Bratislava), 622 Bratislava trips routed along OSM railway=rail tracks"
     },
-    "limitations": "Lacks shapes.txt and emits a separate route_id per individual train; not integrated yet."
+    "limitations": "Timetable-interpolated (basis: scheduled) because ŽSR does not publish an official open GTFS-RT feed. Fallback mirror: api.transitous.org/gtfs/sk_zsr.gtfs.zip.",
+    "adapter": "zsr-scheduled"
   },
   {
     "id": "idsbk-regional-gtfs",

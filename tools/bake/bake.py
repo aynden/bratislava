@@ -106,9 +106,9 @@ for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, lit in L['road']
     one = ow in ('yes', '1', '-1')
     d = 1 if link else (DEFL[c] if (not one or c in (0,)) else max(1, DEFL[c] - (1 if c > 3 else 0)))
     n = lanes(ln, d); w = n * WIDTH[c]
-    if c == 5: w = max(w, 4.8 if one else 6.4); w += 1.4 if not one else 1.8
-    if c in (2, 3, 4) and not link: w += 1.4
-    if c == 0 or c == 1: w += 2.0
+    if c == 5: w = max(w, 4.8 if one else 6.4); w += 1.4 if not one else 1.2
+    if c in (2, 3, 4) and not link: w += 0.6 if one else 1.4
+    if c == 0 or c == 1: w += 1.0 if one else 2.0
     if c == 6: w = 3.0 if svc in ('driveway', 'parking_aisle', 'alley', 'drive-through') else 4.2
     if c == 8: w = 2.4 if hw in ('cycleway',) else 1.8
     if c == 7: w = 5.0
@@ -125,19 +125,44 @@ RUN = [(g, k, (float(w) if w.replace('.', '').isdigit() else (45 if k == 'runway
 rn_tree = STRtree([r[0] for r in RUN])
 log('roads', len(ROADS), 'rails', len(RAILS), 'runways', len(RUN))
 
-# bridge deck profiles: smooth gentle arch above terrain/water (no LiDAR HAG needed)
-def profile(g, br, cl=3):
+# bridge deck profiles: smooth gentle arch above terrain/water, ramping smoothly to ground at abutments
+_br_ep = collections.Counter()
+for r in ROADS:
+    if r[4]:
+        c_ = shapely.get_coordinates(r[0])
+        if len(c_) >= 2:
+            _br_ep[(round(c_[0, 0] * 2), round(c_[0, 1] * 2))] += 1
+            _br_ep[(round(c_[-1, 0] * 2), round(c_[-1, 1] * 2))] += 1
+for r in RAILS:
+    if r[2]:
+        c_ = shapely.get_coordinates(r[0])
+        if len(c_) >= 2:
+            _br_ep[(round(c_[0, 0] * 2), round(c_[0, 1] * 2))] += 1
+            _br_ep[(round(c_[-1, 0] * 2), round(c_[-1, 1] * 2))] += 1
+
+def profile(g, br, cl=3, lyr=1):
     ll = g.length; m = max(2, int(math.ceil(ll / 8)) + 1); s = np.linspace(0, ll, m)
     p = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); z = height(p[:, 0], p[:, 1])
     if not br: return s, p, z
     u = s / max(ll, 1e-6)
-    arch = np.sin(u * math.pi) * min(3.8 if cl <= 2 else 2.2, max(0.8, ll * 0.04))
-    return s, p, np.maximum(z + 0.6, z + arch)
+    lyr_lift = max(0, min(lyr - 1, 3)) * 1.8
+    peak = min(3.8 if cl <= 2 else 2.2, max(0.8, ll * 0.04)) + lyr_lift
+    arch = np.sin(u * math.pi) * peak
+    base_h = 0.55 + lyr_lift
+    dz = np.maximum(base_h, arch)
+    # Ramp smoothly down to ground at non-connected abutments so decks meet approach roads cleanly
+    ramp = min(16.0, ll * 0.35)
+    if ramp > 0.5:
+        if _br_ep[(round(p[0, 0] * 2), round(p[0, 1] * 2))] <= 1:
+            t = np.clip(s / ramp, 0.0, 1.0); dz = 0.06 + (dz - 0.06) * (t * t * (3.0 - 2.0 * t))
+        if _br_ep[(round(p[-1, 0] * 2), round(p[-1, 1] * 2))] <= 1:
+            t = np.clip((ll - s) / ramp, 0.0, 1.0); dz = 0.06 + (dz - 0.06) * (t * t * (3.0 - 2.0 * t))
+    return s, p, z + dz
 PROF = {}
 for i, r in enumerate(ROADS):
-    if r[4]: PROF[('r', i)] = list(profile(r[0], True, r[1]))
+    if r[4]: PROF[('r', i)] = list(profile(r[0], True, r[1], r[5]))
 for i, r in enumerate(RAILS):
-    if r[2]: PROF[('t', i)] = list(profile(r[0], True, 2))
+    if r[2]: PROF[('t', i)] = list(profile(r[0], True, 2, 1))
 log('bridges', sum(1 for k in PROF if k[0] == 'r'), sum(1 for k in PROF if k[0] == 't'))
 
 # ------------------------------------------------------------------ mesh helpers
@@ -220,11 +245,12 @@ def ribbon(mesh, c, w, mat, z, info=0, cap=True, along0=0.0, skirt=0.0, skmat=No
         for e, sg in ((0, -1), (N - 1, 1)):
             dirv = u[0 if e == 0 else -1] * sg; nv = np.array([-dirv[1], dirv[0]]); th = np.linspace(0, math.pi, 5)
             pts = c[e] + hw * (np.outer(np.cos(th), nv) * -1 + np.outer(np.sin(th), dirv)); V = np.column_stack([pts, np.full(5, z[e]), np.full(5, sv[e])])
-            ac = np.tile([mat, 128, w8, info], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
+            ac = np.tile([mat, 128, w8, 240], (5, 1)); ac[:, 1] = np.clip(127.5 - 127.5 * np.cos(th) * 1, 0, 255)
             mesh.add(V, ac, [0, 1, 2, 0, 2, 3, 0, 3, 4])
     if skirt:
+        par = np.clip((z - height(c[:, 0], c[:, 1]) - 0.12) * 1.6, 0.0, 0.75) if skmat is not None else 0.0
         for side, sg in ((l, 1), (r, -1)):
-            V = np.empty((2 * N, 4)); V[0::2, :2] = V[1::2, :2] = side; V[0::2, 2] = z + (0.75 if skmat is not None else 0); V[1::2, 2] = z - skirt; V[:, 3] = 0
+            V = np.empty((2 * N, 4)); V[0::2, :2] = V[1::2, :2] = side; V[0::2, 2] = z + par; V[1::2, 2] = z - skirt; V[:, 3] = 0
             A = np.tile([skmat if skmat is not None else MAT['deckside'], 128, 0, 0], (2 * N, 1)); j = np.arange(N - 1) * 2
             I = np.column_stack([j, j + 1, j + 2, j + 1, j + 3, j + 2]) if sg > 0 else np.column_stack([j, j + 2, j + 1, j + 1, j + 2, j + 3]); mesh.add(V, A, I)
         V = np.empty((2 * N, 4)); V[0::2, :2] = l; V[1::2, :2] = r; V[0::2, 2] = V[1::2, 2] = z - skirt; V[:, 3] = 0
@@ -294,10 +320,10 @@ def ground_tile(tx, ty):
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]
         if cl in (2, 3, 4, 5) and not link:
-            for c, s0 in P[k]: ribbon(ov_, c, w + (3.6 if cl < 5 else 2.6), MAT['sidewalk'], height(c[:, 0], c[:, 1]))
+            for c, s0 in P[k]: ribbon(ov_, c, w + (2.4 if one else (3.6 if cl < 5 else 2.6)), MAT['sidewalk'], height(c[:, 0], c[:, 1]), cap=(cl >= 2 and not link))
     for k in surf:
         _, cl, mat, w, _, _, one, nl, _, link, _ = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
-        for c, s0 in P[k]: ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info, along0=s0)
+        for c, s0 in P[k]: ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info, cap=(cl >= 2 and not link), along0=s0)
     for k in rn_tree.query(bx.buffer(40), predicate='intersects'):
         g, kd, w = RUN[k]
         if kd == 'taxiway':
@@ -315,11 +341,12 @@ def ground_tile(tx, ty):
             if (tag, k) not in PROF: continue
             s, p, z = PROF[(tag, k)]; m = p[len(p) // 2]
             if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
-            if tag == 'r': w, mat, info = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0); cl = ROADS[k][1]
-            else: w, mat, info, cl = 3.6, MAT['rail'], 0, 2
+            if tag == 'r': w, mat, info, cl, one_ = ROADS[k][3], ROADS[k][2], min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0), ROADS[k][1], ROADS[k][6]
+            else: w, mat, info, cl, one_ = 3.6, MAT['rail'], 0, 2, False
             sw_ = cl in (2, 3, 4, 5) and tag == 'r'
-            ribbon(st, p, w + (2.4 if sw_ else 0.8), MAT['sidewalk'] if sw_ else MAT['deckside'], z - 0.06, cap=False, skirt=1.2 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
-            ribbon(st, p, w, mat, z + 0.05, info, cap=False)
+            apron = 1.2 if (sw_ and not one_) else 0.4
+            ribbon(st, p, w + apron, MAT['sidewalk'] if (sw_ and not one_) else MAT['deckside'], z - 0.08, cap=False, skirt=1.2 if cl < 6 else 0.5, skmat=MAT['deckside'] if cl < 6 else None)
+            ribbon(st, p, w, mat, z + 0.08, info, cap=False)
     S_ = {**secs('b', base, x0 + 500, n0 + 500), **secs('o', ov_, x0 + 500, n0 + 500), **secs('s', st, x0 + 500, n0 + 500), **secs('w', wa, x0 + 500, n0 + 500)}
     if not S_: return None
     write(f'{OUT}/g/{tx}_{ty}.bin', {}, S_)
@@ -388,7 +415,7 @@ for g, btype, nm, ht, lv, rs in L.get('osm_building', []):
     h = parse_num(ht)
     fl = parse_num(lv)
     if h is None and fl: h = fl * 3.2 + 1.2
-    OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or ''))
+    OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or '', g.area))
 OTREE = STRtree([x[1] for x in OB]) if OB else None
 
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
@@ -400,7 +427,46 @@ bt = np.floor(cent / TILE).astype(int) if len(bg) else np.zeros((0, 2), int)
 BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg) if len(bg) else np.zeros(0)
-log('overture buildings', len(rows), 'osm buildings', len(OB), 'areas', len(HOODS))
+
+# OSM building:part lookup: assign each part to its smallest containing Overture building
+PARTS = []
+for pg, t in L.get('part', []):
+    if t.get('building:part') == 'no' or pg.area < 0.5: continue
+    ph = parse_num(t.get('height'))
+    pmh = parse_num(t.get('min_height')) or 0.0
+    pfl = parse_num(t.get('building:levels'))
+    pmfl = parse_num(t.get('building:min_level'))
+    rh = parse_num(t.get('roof:height'))
+    rlv = parse_num(t.get('roof:levels'))
+    if rh is None and rlv is not None and rlv > 0: rh = rlv * 2.5
+    if ph is None and pfl is not None:
+        ph = max(2.2, pfl * 3.2 + (rh if rh else 0.8)) if pfl > 0 else (rh if rh else 2.4)
+    if pmh == 0.0 and pmfl is not None and pmfl > 0: pmh = pmfl * 3.2
+    PARTS.append((pg, pg.representative_point(), ph, pmh, rh, (t.get('roof:shape') or '').lower(),
+                  (t.get('building:material') or '').lower(), (t.get('building:colour') or '').lower(),
+                  (t.get('roof:colour') or '').lower(), t.get('building:part') or '', t.get('name') or ''))
+PART_OWNERS = collections.defaultdict(list)
+PART_COV = collections.defaultdict(float)
+if PARTS and len(bg):
+    _bgtree = STRtree(bg)
+    for j, part in enumerate(PARTS):
+        pg, rp = part[0], part[1]; pa = pg.area
+        cands = [int(k) for k in _bgtree.query(rp, predicate='intersects') if BAREA[k] >= pa * 0.8]
+        if not cands: continue
+        owner = min(cands, key=lambda k: BAREA[k])
+        PART_OWNERS[owner].append(j)
+        for k in cands: PART_COV[k] += pa
+log('overture buildings', len(rows), 'osm buildings', len(OB), 'parts', len(PARTS), 'part-buildings', len(PART_OWNERS), 'areas', len(HOODS))
+
+# Optional city-specific architectural monuments hook: cities/<CITY>/bake/monuments.py
+MONUMENTS = None
+_mon_path = os.path.join(CITY_DIR, 'bake', 'monuments.py')
+if os.path.exists(_mon_path):
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location('city_monuments', _mon_path)
+    _mod = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_mod)
+    MONUMENTS = _mod
 
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
@@ -438,7 +504,8 @@ class BMesh:
         i = np.concatenate(s.i).astype('u4'); i = i.astype('u2') if s.n < 65536 else i
         return {pre + 'p': np.concatenate(s.p), pre + 'a': np.concatenate(s.a), pre + 'i': i}
 def extrude(p, z0, z1, below=4.0):
-    ext = [np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in shapely.geometry.polygon.orient(p).interiors]
+    op = shapely.geometry.polygon.orient(p)
+    ext = [np.asarray(op.exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in op.interiors]
     V, I, n = [], [], 0
     for r in ext:
         k = len(r); V.append(np.column_stack([r, np.full(k, z0 - below)])); V.append(np.column_stack([r, np.full(k, z1)])); j = (np.arange(k) + 1) % k; a = np.arange(k)
@@ -446,7 +513,9 @@ def extrude(p, z0, z1, below=4.0):
     v = np.concatenate(ext); t = earcut.triangulate_float64(v, np.cumsum([len(r) for r in ext]).astype('u4')).reshape(-1, 3)
     if len(t):
         A = v[t]; cr = (A[:, 1, 0] - A[:, 0, 0]) * (A[:, 2, 1] - A[:, 0, 1]) - (A[:, 1, 1] - A[:, 0, 1]) * (A[:, 2, 0] - A[:, 0, 0]); t = np.where((cr < 0)[:, None], t[:, ::-1], t)
-        V.append(np.column_stack([v, np.full(len(v), z1)])); I.append(t + n)
+        V.append(np.column_stack([v, np.full(len(v), z1)])); I.append(t + n); n += len(v)
+        if below == 0.0:
+            V.append(np.column_stack([v, np.full(len(v), z0)])); I.append(t[:, ::-1] + n)
     return np.concatenate(V), np.concatenate([x.reshape(-1) for x in I])
 def obb(p):
     r = shapely.minimum_rotated_rectangle(p)
@@ -461,6 +530,35 @@ def gable(c, z0, eave, ridge, hip, below=4.0):
     for k in range(4): j = (k + 1) % 4; I += [k, j, 4 + k, j, 4 + j, 4 + k]
     I += [4, 5, 8, 4, 8, 9, 6, 7, 9, 6, 9, 8, 5, 6, 8, 7, 4, 9]
     return V, np.array(I)
+def gable_roof_only(c, eave, ridge, hip):
+    m1, m2 = (c[1] + c[2]) / 2, (c[3] + c[0]) / 2; d = m2 - m1; m1, m2 = m1 + d * hip, m2 - d * hip
+    V = np.array([[*q, eave] for q in c] + [[*m1, ridge], [*m2, ridge]])
+    return V, np.array([0, 1, 4, 0, 4, 5, 2, 3, 5, 2, 5, 4, 1, 2, 4, 3, 0, 5])
+def pyramid_roof_only(p, eave, ridge):
+    r = np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]
+    cx, cy = p.centroid.x, p.centroid.y; k = len(r)
+    V = np.vstack([np.column_stack([r, np.full(k, eave)]), [[cx, cy, ridge]]])
+    a = np.arange(k); j = (a + 1) % k
+    I = np.column_stack([a, j, np.full(k, k)]).reshape(-1)
+    return V, I
+def dome_roof_only(p, eave, ridge):
+    r = np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]
+    c = np.array([p.centroid.x, p.centroid.y]); k = len(r)
+    rings = [(1.0, eave), (0.72, eave + (ridge - eave) * 0.55), (0.35, eave + (ridge - eave) * 0.88)]
+    V = [np.column_stack([c + (r - c) * s, np.full(k, z)]) for s, z in rings] + [np.array([[c[0], c[1], ridge]])]
+    I = []; a = np.arange(k); j = (a + 1) % k
+    for ri in range(len(rings) - 1):
+        b0, b1 = ri * k, (ri + 1) * k
+        I.append(np.column_stack([b0 + a, b0 + j, b1 + a, b0 + j, b1 + j, b1 + a]).reshape(-1))
+    top_base = (len(rings) - 1) * k; apex = len(rings) * k
+    I.append(np.column_stack([top_base + a, top_base + j, np.full(k, apex)]).reshape(-1))
+    return np.concatenate(V), np.concatenate(I)
+def skillion_roof_only(c, eave, ridge):
+    V = np.array([[*c[0], eave], [*c[1], eave], [*c[2], ridge], [*c[3], ridge], [*c[2], eave], [*c[3], eave]])
+    I = np.array([0, 1, 2, 0, 2, 3, 1, 4, 2, 3, 5, 0, 4, 5, 3, 4, 3, 2])
+    return V, I
+def _is_red_roof(rcol):
+    return bool(rcol) and any(w in rcol for w in ('red', 'brown', 'sienna', 'terracotta', 'maroon', '#9', '#8', '#a', '#b', '#7'))
 
 # Index OSM tree nodes & lamps by tile
 OSM_TREES = collections.defaultdict(list)
@@ -503,6 +601,10 @@ def building_tile(tx, ty):
             if not s.is_valid or s.geom_type != 'Polygon': s = Polygon(c)
             v, i = extrude(Polygon(s.exterior), z0, top, 3)
         M.add(v, z0, sty, r, i, top, ox, on, tint); tall.append((v, z0, sty, r, i, top, foot.area, tint))
+    def emit_mon(v, i, base, top, sty, tint=0, r=0.5):
+        B.add(v, base, sty, r, i, top, ox, on, tint)
+        M.add(v, base, sty, r, i, top, ox, on, tint)
+        tall.append((v, base, sty, r, i, top, 400.0, tint))
     def rec(x_0, n_0, x_1, n_1, z0, top, name):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
@@ -516,18 +618,29 @@ def building_tile(tx, ty):
         osm_h, osm_fl, osm_nm, osm_ty = None, None, '', ''
         if OTREE is not None:
             hits = OTREE.query(g, predicate='intersects')
+            best_sim = 0.0
             for j in hits:
-                _, _, bt_, nm_, h_, fl_, _ = OB[j]
-                if nm_ and not osm_nm: osm_nm = nm_
-                if bt_ and bt_ != 'yes' and not osm_ty: osm_ty = bt_
-                if h_ and (osm_h is None or h_ > osm_h): osm_h = h_
-                if fl_ and (osm_fl is None or fl_ > osm_fl): osm_fl = fl_
+                _, _, bt_, nm_, h_, fl_, _, oa_ = OB[j]
+                sim = min(oa_, BAREA[k]) / max(oa_, BAREA[k], 1.0)
+                if 0.35 <= oa_ / max(BAREA[k], 1.0) <= 2.8:
+                    if sim >= best_sim:
+                        best_sim = sim
+                        if h_: osm_h = h_
+                        if fl_: osm_fl = fl_
+                        if nm_: osm_nm = nm_
+                        if bt_ and bt_ != 'yes': osm_ty = bt_
+                else:
+                    if nm_ and not osm_nm and oa_ >= BAREA[k] * 0.5: osm_nm = nm_
+                    if bt_ and bt_ != 'yes' and not osm_ty and oa_ >= BAREA[k] * 0.5: osm_ty = bt_
         nm = name or osm_nm or ''
         bcls = cls or osm_ty or ''
         h = float(hgt) if (hgt and hgt > 2) else osm_h
         floors = fl or osm_fl
         if h is None and floors: h = float(floors) * 3.2 + 1.2
         hood = hood_at(x, n)
+        lm = landmark(nm)
+        if h is not None and floors and floors <= 5 and h > float(floors) * 8.0 + 15.0 and not lm and bcls not in ('church', 'cathedral', 'tower', 'bridge'):
+            h = float(floors) * 3.2 + 1.2
         if h is None:
             if re.search(r'windmill|lighthouse', nm, re.I): h = 21.0
             elif re.search(r'cathedral|church|abbey', nm + ' ' + bcls, re.I): h = 19.0
@@ -539,7 +652,92 @@ def building_tile(tx, ty):
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
         h = float(np.clip(h, 2.6, 255)); r = rnd01(x, n)
-        lm = landmark(nm)
+
+        # Optional city-specific architectural monument geometry
+        if MONUMENTS is not None:
+            c_all = shapely.get_coordinates(g)
+            z0_m = float(height(c_all[:, 0], c_all[:, 1]).min()) if len(c_all) else float(height(x, n))
+            res_m = MONUMENTS.handle_monument(emit_mon, nm, x, n, z0_m, h, BAREA[k], g, STY)
+            if res_m == 'skip':
+                continue
+            if res_m:
+                rec(*g.bounds, z0_m, z0_m + h, nm)
+                continue
+
+        # OSM building:part multi-volume rendering for complex buildings & landmarks
+        owned = PART_OWNERS.get(k)
+        cov_ratio = PART_COV.get(k, 0.0) / max(BAREA[k], 1.0)
+        if owned and (cov_ratio >= 0.45 or (len(owned) >= 2 and cov_ratio >= 0.25)):
+            c_all = shapely.get_coordinates(g)
+            z0_b = float(height(c_all[:, 0], c_all[:, 1]).min()) if len(c_all) else float(height(x, n))
+            max_top = z0_b + 3.0
+            base_sty_name, base_tint = lm if lm else (style(hood, h, BAREA[k], bcls, sub or '', r), 0)
+            for j in owned:
+                pg, _, ph, pmh, prh, prshape, pbmat, pbcol, prcol, ppcls, ppnm = PARTS[j]
+                ph_use = float(np.clip(ph if ph is not None else min(h, 12.0), 1.5, 255.0))
+                pmh_use = float(np.clip(pmh, 0.0, max(0.0, ph_use - 0.5)))
+                z_bot = z0_b + pmh_use; z_top = z0_b + ph_use
+                max_top = max(max_top, z_top)
+                below = 3.5 if pmh_use <= 0.1 else 0.0
+                # Per-part material & tint
+                p_sty_name, p_tint = base_sty_name, base_tint
+                if pbmat == 'glass' or ppcls == 'glass':
+                    p_sty_name, p_tint = 'glass', 2
+                elif pbmat == 'stone' and not lm:
+                    p_sty_name = 'stone'
+                elif pbcol in ('white', '#ffffff', '#fff', 'silver', 'ivory'):
+                    p_tint = 9
+                    if p_sty_name in ('wood', 'brick', 'brownstone'): p_sty_name = 'stone'
+                elif pbcol in ('blue', 'lightblue', 'skyblue'):
+                    p_sty_name, p_tint = 'civic', 2
+                p_sty = STY[p_sty_name]
+                r_sty = STY['brick'] if _is_red_roof(prcol) else p_sty
+                r_tint = 0 if _is_red_roof(prcol) else p_tint
+                r_rnd = 0.85 if _is_red_roof(prcol) else r
+                for pp in polys(pg):
+                    ps = pp.simplify(0.25)
+                    if ps.geom_type != 'Polygon' or not ps.is_valid: ps = pp
+                    span = z_top - z_bot
+                    rise = min(prh if prh else min(span * 0.35, 4.5), max(0.8, span - 0.6))
+                    eave = z_top - rise
+                    if prshape == 'pyramidal' and span > 2.0:
+                        if eave > z_bot + 0.3:
+                            vw, tw = extrude(ps, z_bot, eave, below=below)
+                            B.add(vw, z0_b, p_sty, r, tw, z_top, ox, on, p_tint)
+                        vr, tr = pyramid_roof_only(ps, eave, z_top)
+                        B.add(vr, z0_b, r_sty, r_rnd, tr, z_top, ox, on, r_tint)
+                    elif prshape in ('gabled', 'hipped', 'crosspitched', 'side_hipped') and span > 2.5 and obb(ps) is not None:
+                        oo = obb(ps); hip = 0.0 if prshape == 'gabled' else min(0.28, oo[2] / max(oo[1], 1e-3) * 0.42)
+                        if eave > z_bot + 0.3:
+                            vw, tw = extrude(ps, z_bot, eave, below=below)
+                            B.add(vw, z0_b, p_sty, r, tw, z_top, ox, on, p_tint)
+                        vr, tr = gable_roof_only(oo[0], eave - 0.08, z_top, hip)
+                        B.add(vr, z0_b, r_sty, r_rnd, tr, z_top, ox, on, r_tint)
+                    elif prshape in ('dome', 'onion', 'round') and span > 1.8:
+                        if eave > z_bot + 0.3:
+                            vw, tw = extrude(ps, z_bot, eave, below=below)
+                            B.add(vw, z0_b, p_sty, r, tw, z_top, ox, on, p_tint)
+                        vr, tr = dome_roof_only(ps, eave, z_top)
+                        B.add(vr, z0_b, r_sty, r_rnd, tr, z_top, ox, on, r_tint)
+                    elif prshape == 'skillion' and span > 2.5 and obb(ps) is not None:
+                        oo = obb(ps)
+                        if eave > z_bot + 0.3:
+                            vw, tw = extrude(ps, z_bot, eave, below=below)
+                            B.add(vw, z0_b, p_sty, r, tw, z_top, ox, on, p_tint)
+                        vr, tr = skillion_roof_only(oo[0], eave - 0.08, z_top)
+                        B.add(vr, z0_b, r_sty, r_rnd, tr, z_top, ox, on, r_tint)
+                    else:
+                        vw, tw = extrude(ps, z_bot, z_top, below=below)
+                        B.add(vw, z0_b, p_sty, r, tw, z_top, ox, on, p_tint)
+                    if pp.area >= 30 or ph_use >= 18:
+                        vm, tm = extrude(ps.simplify(1.2) if ps.simplify(1.2).geom_type == 'Polygon' and ps.simplify(1.2).is_valid else ps, z_bot, z_top, below=below)
+                        M.add(vm, z0_b, p_sty, r, tm, z_top, ox, on, p_tint)
+                        tall.append((vm, z0_b, p_sty, r, tm, z_top, pp.area, p_tint))
+            rec(*g.bounds, z0_b, max_top, nm)
+            continue
+        elif cov_ratio >= 0.70:
+            continue
+
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
             sty_name, tint = lm if lm else (style(hood, h, area, bcls, sub or '', r), 0)

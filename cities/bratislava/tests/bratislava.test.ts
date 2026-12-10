@@ -14,6 +14,7 @@ import {
   activeServicesForDate,
   buildSchedule,
   formatDepartureHeadsign,
+  interpolatePolyline,
   interpolateTrip,
   parseGtfsTime,
   scheduledDepartures,
@@ -21,6 +22,12 @@ import {
   stationLineBadges,
   vehicleLabel,
 } from '../adapters/transit/dpb-scheduled.ts';
+import {
+  buildZsrSchedule,
+  classifyZsrOperator,
+  normalizeZsrStationName,
+  zsrTrainCategory,
+} from '../adapters/transit/zsr-scheduled.ts';
 import { parseDpbRss } from '../adapters/transit/dpb-alerts.ts';
 import { matchVenue } from '../adapters/civic/events.ts';
 
@@ -225,6 +232,76 @@ describe('Bratislava adapter parsers', () => {
     expect(evs[1].props.routes).toBe('1, 3, 4');
     expect(matchVenue('New Year at the SND Opera')?.place).toBe('Slovak National Theatre');
     expect(matchVenue('Unnamed private gathering')).toBeUndefined();
+  });
+
+  it('interpolates vehicles strictly along OSM street/rail polylines with true segment heading', () => {
+    // L-shaped route: north 0.01 deg, then east 0.01 deg (avoids cutting diagonally through a block)
+    const poly = [48.14, 17.10, 48.15, 17.10, 48.15, 17.11];
+    const p1 = interpolatePolyline(poly, 0.25, 120);
+    expect(p1.lon).toBeCloseTo(17.10, 4);
+    expect(p1.lat).toBeGreaterThan(48.142);
+    expect(p1.heading).toBe(0); // heading due north along first leg
+
+    const p2 = interpolatePolyline(poly, 0.85, 120);
+    expect(p2.lat).toBeCloseTo(48.15, 4);
+    expect(p2.lon).toBeGreaterThan(17.103);
+    expect(p2.heading).toBeGreaterThan(85);
+    expect(p2.heading).toBeLessThan(95); // heading due east along second leg
+
+    const viaLookup = interpolateTrip(
+      [{ id: 'A', lat: 48.14, lon: 17.10, name: 'Stop A' }, { id: 'B', lat: 48.15, lon: 17.11, name: 'Stop B' }],
+      [0, 1],
+      [3600, 3720],
+      3630,
+      { 'A>B': poly },
+    );
+    expect(viaLookup?.lon).toBeCloseTo(17.10, 4);
+    expect(viaLookup?.heading).toBe(0);
+    expect(viaLookup?.prevStop).toBe('Stop A');
+    expect(viaLookup?.nextStop).toBe('Stop B');
+  });
+
+  it('classifies ŽSR rail operators, normalizes Bratislava station names, and builds rail schedules', () => {
+    expect(classifyZsrOperator('Železničná spoločnosť Slovensko, a.s.', 'Os 3015')).toEqual({ operator: 'ZSSK', color: '#cc1f2f' });
+    expect(classifyZsrOperator('RegioJet,a.s.', 'RJ 1034')).toEqual({ operator: 'RegioJet', color: '#f5c400' });
+    expect(classifyZsrOperator('Leo Express Slovensko s.r.o.', 'REX 1431')).toEqual({ operator: 'Leo Express', color: '#1f2429' });
+    expect(classifyZsrOperator('Železničná spoločnosť Slovensko, a.s.', 'rjx 160')).toEqual({ operator: 'ÖBB', color: '#b71c1c' });
+
+    expect(zsrTrainCategory('EC 274')).toBe('EuroCity');
+    expect(zsrTrainCategory('REX 2515')).toBe('Regional Express');
+    expect(zsrTrainCategory('Os 3015')).toBe('Regional Train');
+    expect(zsrTrainCategory('rj 68')).toBe('Railjet');
+
+    expect(normalizeZsrStationName('Bratislava-N.Mesto')).toBe('Bratislava-Nové Mesto');
+    expect(normalizeZsrStationName('Devínska N.Ves')).toBe('Bratislava-Devínska Nová Ves');
+
+    const zsr = buildZsrSchedule({
+      'agency.txt': 'agency_id,agency_name\n0,Železničná spoločnosť Slovensko a.s.\n1,RegioJet a.s.\n',
+      'routes.txt': 'route_id,agency_id,route_short_name,route_long_name,route_type\nR1,0,EC 274,METROPOLITAN,102\nR2,1,RJ 1034,REGIOJET,102\nR3,0,Os 7001,,106\n',
+      'stops.txt': [
+        'stop_id,stop_name,stop_lat,stop_lon',
+        '5613206,Bratislava hl.st.,48.15984,17.10638',
+        '5614616,Bratislava-N.Mesto,48.17289,17.14669',
+        '9999999,Košice,48.722,21.268',
+        '9999998,Prešov,48.998,21.240',
+      ].join('\n'),
+      'calendar.txt': 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nS1,1,1,1,1,1,1,1,20260101,20261231\n',
+      'calendar_dates.txt': 'service_id,date,exception_type\n',
+      'trips.txt': 'route_id,service_id,trip_id,trip_headsign,direction_id\nR1,S1,T1,Praha hl.n.,0\nR2,S1,T2,Bratislava hl.st.,1\nR3,S1,T3,Prešov,0\n',
+      'stop_times.txt': [
+        'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+        'T1,08:00:00,08:00:00,5613206,1',
+        'T1,08:10:00,08:10:00,5614616,2',
+        'T2,09:00:00,09:00:00,5614616,1',
+        'T2,09:12:00,09:12:00,5613206,2',
+        'T3,08:00:00,08:00:00,9999999,1',
+        'T3,08:40:00,08:40:00,9999998,2',
+      ].join('\n'),
+    }, '2026-12-10', '2026-12-09');
+
+    expect(zsr.todayTrips.length).toBe(2); // Košice-Prešov filtered out
+    expect(zsr.stations.map((s) => s.name).sort()).toEqual(['Bratislava hl.st.', 'Bratislava-Nové Mesto']);
+    expect(zsr.stations[0].operators).toEqual(['RegioJet', 'ZSSK']);
   });
 });
 

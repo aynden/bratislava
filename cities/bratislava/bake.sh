@@ -13,6 +13,9 @@ sh tools/bake/world.sh
 PY=$ROOT/.geo/venv-world/bin/python
 B=cities/bratislava/bake
 
+# 1b. Upgrade transit shapes & per-stop-pair paths to real OSM tram/rail/road networks (DPB + ŽSR)
+"$PY" "$B/transit_routes.py" "$G" "$OUT" || echo "warning: transit_routes failed; keeping raw GTFS shapes"
+
 # 2. Historic City Archive maps (1742-1940)
 "$PY" "$B/pastmaps.py" "$G" "$OUT" || echo "warning: pastmaps failed; continuing without historic maps"
 

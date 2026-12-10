@@ -1,9 +1,36 @@
-import { inflateRawSync } from 'node:zlib';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync, inflateRawSync } from 'node:zlib';
 import { defineAdapter, bearing, csv, distM, localDate, localOffsetMs } from '../../../../server/src/core/adapter.ts';
+import { tilesDir } from '../../../../server/src/core/load.ts';
 import { inBounds, type Basis, type Entity, type EntityKind } from '../../../../shared/model.ts';
 
 const GTFS_URL = 'https://www.arcgis.com/sharing/rest/content/items/aba12fd2cbac4843bc7406151bc66106/data';
 const MAX_VEHICLES = 320;
+
+export interface TransitPaths {
+  tram: Record<string, number[]>;
+  road: Record<string, number[]>;
+  rail: Record<string, number[]>;
+}
+
+let transitPathsLoaded = false;
+let transitPathsCache: TransitPaths | null = null;
+
+/** Load baked OSM-routed per-stop-pair polylines from `<tilesDir>/transit-paths.json.gz` (cached; null if absent). */
+export function loadTransitPaths(): TransitPaths | null {
+  if (transitPathsLoaded) return transitPathsCache;
+  transitPathsLoaded = true;
+  try {
+    const p = join(tilesDir(), 'transit-paths.json.gz');
+    if (!existsSync(p)) return null;
+    const raw = gunzipSync(readFileSync(p)).toString('utf8');
+    transitPathsCache = JSON.parse(raw) as TransitPaths;
+  } catch {
+    transitPathsCache = null;
+  }
+  return transitPathsCache;
+}
 
 interface RouteInfo { id: string; short: string; type: number; color: string }
 interface StopInfo { id: string; code: string; name: string; lat: number; lon: number }
@@ -78,11 +105,11 @@ export function formatDepartureHeadsign(short: string, headsign?: string, fallba
 }
 
 /** Read selected files from a GTFS zip with a generous buffer cap for DPB's ~38 MB stop_times.txt. */
-function unzipFiles(buf: Buffer, names: string[]): Record<string, string> {
+export function unzipFiles(buf: Buffer, names: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   let e = buf.length - 22;
   while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
-  if (e < 0) throw new Error('DPB GTFS response is not a zip file');
+  if (e < 0) throw new Error('GTFS response is not a zip file');
   let p = buf.readUInt32LE(e + 16);
   const n = buf.readUInt16LE(e + 10);
   for (let k = 0; k < n && buf.readUInt32LE(p) === 0x02014b50; k++) {
@@ -129,13 +156,56 @@ export function activeServicesForDate(
   return active;
 }
 
-/** Interpolate one scheduled trip at `secOfDay` seconds since its service midnight. */
+/** Interpolate position, tangent heading and speed along a flat `[lat0, lon0, lat1, lon1, ...]` polyline at fraction `f` in [0, 1]. */
+export function interpolatePolyline(
+  coords: number[],
+  f: number,
+  spanSec: number,
+  maxSpeedMps = 22,
+): { lat: number; lon: number; heading: number; speed: number } {
+  const n = coords.length >> 1;
+  if (n < 2) {
+    return { lat: coords[0] ?? 0, lon: coords[1] ?? 0, heading: 0, speed: 0 };
+  }
+  let total = 0;
+  const segLens = new Float64Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    const d = distM(coords[i * 2], coords[i * 2 + 1], coords[(i + 1) * 2], coords[(i + 1) * 2 + 1]);
+    segLens[i] = d;
+    total += d;
+  }
+  const clamped = Math.min(1, Math.max(0, f));
+  const target = clamped * total;
+  let acc = 0;
+  let k = 0;
+  while (k < n - 2 && acc + segLens[k] < target) {
+    acc += segLens[k];
+    k++;
+  }
+  const segLen = segLens[k];
+  const u = segLen > 0.01 ? Math.min(1, Math.max(0, (target - acc) / segLen)) : 0;
+  const lat0 = coords[k * 2], lon0 = coords[k * 2 + 1];
+  const lat1 = coords[(k + 1) * 2], lon1 = coords[(k + 1) * 2 + 1];
+  const lat = lat0 + (lat1 - lat0) * u;
+  const lon = lon0 + (lon1 - lon0) * u;
+  const hdg = segLen > 0.5
+    ? bearing(lat0, lon0, lat1, lon1)
+    : total > 2
+      ? bearing(coords[0], coords[1], coords[(n - 1) * 2], coords[(n - 1) * 2 + 1])
+      : 0;
+  const speed = Math.min(maxSpeedMps, total / Math.max(1, spanSec));
+  return { lat, lon, heading: Math.round(hdg), speed: Math.round(speed * 10) / 10 };
+}
+
+/** Interpolate one scheduled trip at `secOfDay` seconds since its service midnight, snapping to OSM polylines when available. */
 export function interpolateTrip(
-  stops: { lat: number; lon: number; name: string }[],
+  stops: { id?: string; lat: number; lon: number; name: string }[],
   stopIndices: number[],
   times: number[],
   secOfDay: number,
-): { lat: number; lon: number; heading: number; speed: number; nextStop: string } | null {
+  pathLookup?: Record<string, number[]>,
+  maxSpeedMps = 22,
+): { lat: number; lon: number; heading: number; speed: number; nextStop: string; prevStop: string } | null {
   const n = times.length;
   if (n < 2 || secOfDay < times[0] || secOfDay > times[n - 1]) return null;
   let lo = 0, hi = n - 2;
@@ -148,12 +218,19 @@ export function interpolateTrip(
   if (!a || !b) return null;
   const span = Math.max(1, t1 - t0);
   const f = Math.min(1, Math.max(0, (secOfDay - t0) / span));
+
+  const poly = pathLookup && a.id && b.id ? pathLookup[`${a.id}>${b.id}`] : undefined;
+  if (poly && poly.length >= 4) {
+    const p = interpolatePolyline(poly, f, span, maxSpeedMps);
+    return { ...p, nextStop: b.name, prevStop: a.name };
+  }
+
   const lat = a.lat + (b.lat - a.lat) * f;
   const lon = a.lon + (b.lon - a.lon) * f;
   const d = distM(a.lat, a.lon, b.lat, b.lon);
   const hdg = d > 2 ? bearing(a.lat, a.lon, b.lat, b.lon) : 0;
-  const speed = Math.min(22, d / span);
-  return { lat, lon, heading: Math.round(hdg), speed: Math.round(speed * 10) / 10, nextStop: b.name };
+  const speed = Math.min(maxSpeedMps, d / span);
+  return { lat, lon, heading: Math.round(hdg), speed: Math.round(speed * 10) / 10, nextStop: b.name, prevStop: a.name };
 }
 
 export function buildSchedule(files: Record<string, string>, dayKey: string, prevKey: string): ScheduleCache {
@@ -379,16 +456,18 @@ export default defineAdapter({
       ctx.setEntities(stationEntities, 'stations');
     }
 
+    const paths = loadTransitPaths();
     const off = localOffsetMs(now);
     const secNow = Math.floor(((now + off) % 86400e3) / 1000);
     const trams: Entity[] = [], trolleys: Entity[] = [], buses: Entity[] = [];
 
     const emitActive = (trips: ActiveTrip[], sec: number, prefix: string) => {
       for (const tr of trips) {
-        const pos = interpolateTrip(schedCache!.stops, tr.stops, tr.times, sec);
-        if (!pos || !inBounds(pos.lat, pos.lon, 0.02)) continue;
         const r = schedCache!.routes.get(tr.routeId);
         if (!r) continue;
+        const pathLookup = r.type === 0 ? paths?.tram : paths?.road;
+        const pos = interpolateTrip(schedCache!.stops, tr.stops, tr.times, sec, pathLookup);
+        if (!pos || !inBounds(pos.lat, pos.lon, 0.02)) continue;
         const kind: EntityKind = r.type === 0 ? 'lightrail' : 'bus';
         const modeName = r.type === 0 ? 'Tram' : r.type === 11 ? 'Trolleybus' : 'Bus';
         const label = vehicleLabel(r.type, r.short);

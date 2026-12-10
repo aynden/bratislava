@@ -44,8 +44,9 @@
     ["Nivy Tower|Národná banka Slovenska|VÚB|Tower 115|Aupark Tower|Twin City", "glass", 2],
     ["Panorama (City|Towers|Business)|Klingerka", "glass", 0],
     ["Primaciálny palác|Mirbachov palác|Apponyiho palác|Esterházyho palác|Pálf+y?ho palác|Letný arcibiskupský", "civic", 0],
-    ["Reduta|Slovenské národné divadlo|Stará radnica|Universitas Istropolitana", "stone", 0],
-    ["Michalská brána|Kostol.*(Zvestovania|Klarisiek|Jána z Mathy|Najsvätejšieho Spasiteľa|Mikuláša)", "stone", 3],
+    ["Slovenské národné divadlo|Nová budova SND", "stone", 9],
+    ["Reduta|Stará radnica|Universitas Istropolitana", "stone", 0],
+    ["Michalská (brána|veža)|Kostol.*(Zvestovania|Klarisiek|Jána z Mathy|Najsvätejšieho Spasiteľa|Mikuláša)", "stone", 3],
     ["Hrad Devín|\\bDevín\\b", "stone", 0],
     ["Starý most|Most Apollo|Most La[n]?franconi|Prístavný most|Lužný most", "structure", 9],
     ["Danubiana|Slovenská národná galéria", "modern", 9]

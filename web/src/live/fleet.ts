@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CITY } from '../../../shared/city.ts';
 import { MOVING, type Entity, type EntityKind } from '../../../shared/model.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import { U } from '../engine/env.ts';
@@ -41,29 +42,113 @@ export class Fleet {
     for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[]) => { const n = (l.length - 1) / 3, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = l[1 + i * 3]; p[i * 4 + 1] = l[2 + i * 3]; p[i * 4 + 2] = l[3 + i * 3]; } return new Path(p, l[0]); });
     this.buildLines(); for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);
   }
-  /** Route ribbons: quiet on the surface, dashed and x-rayed where they run underground. */
+  /** Route ribbons & crisp surface tracks: twin steel tram rails and ballasted train tracks up close, clean ribbons from afar, dashed x-ray underground. */
   private buildLines() {
-    const P: number[] = [], C: number[] = [], A: number[] = [], Pu: number[] = [], Cu: number[] = [], Au: number[] = []; const W = 1;
-    for (const r of Object.values(this.rail)) { const k = new THREE.Color(r.color), sv = r.type === 'ferry'; for (const l of r.lines) { const p = l.p; for (let i = 0; i < l.n - 1; i++) { const a = i * 4, b = a + 4, dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, u = p[a + 3] === 1 || p[b + 3] === 1, O = u ? Pu : P, K = u ? Cu : C, Q = u ? Au : A; const q = (e: number, sd: number, s: number) => { O.push(p[e], p[e + 2] + (sv ? 0.8 : 1.2), p[e + 1]); K.push(k.r, k.g, k.b); Q.push(nx * sd * W, nz * sd * W, s, sv ? 1 : r.type === 'commuter' ? 2 : r.type === 'silverline' ? 3 : 0); }; q(a, 1, l.s[i]); q(a, -1, l.s[i]); q(b, 1, l.s[i + 1]); q(b, 1, l.s[i + 1]); q(a, -1, l.s[i]); q(b, -1, l.s[i + 1]); } } }
-    const mk = (p: number[], c: number[], a: number[], under: boolean) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('ex', new THREE.Float32BufferAttribute(a, 4)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: !under, uniforms: { ...U, uMpp: { value: 1 }, uUnder: { value: under ? 1 : 0 } }, vertexShader: 'attribute vec3 col; attribute vec4 ex; uniform float uMpp; varying vec3 vC; varying float vS,vK; void main(){ float w=max(ex.w==1.?1.:1.6,uMpp*(ex.w==1.?.5:ex.w==2.?.9:ex.w==3.?.8:1.25)); vC=col; vS=ex.z; vK=ex.w; vec3 p=position; p.xz+=ex.xy*w; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position.z-=.0007*gl_Position.w; }', fragmentShader: 'precision highp float; uniform float uMpp,uUnder,uLamps,uXray; varying vec3 vC; varying float vS,vK; void main(){ float a=smoothstep(.35,2.6,uMpp)*.55; if(uUnder>.5){ float d=step(.45,fract(vS/(uMpp*9.))); a=mix(a*.30*mix(.12,1.,d),.95,uXray); } else a=max(a,uXray*.9); if(vK==1.){ float d=step(.5,fract(vS/(uMpp*10.))); a*=.1*d*(1.-.6*uLamps); } if(vK==2.) a*=.75; vec3 col=vK==1.?mix(vC,vec3(.72,.86,.92),.55):vC; gl_FragColor=vec4(col*(1.+uLamps*(vK==1.?-.5:.12)+uXray*.6),a); }' })); m.frustumCulled = false; m.renderOrder = under ? 38 : 20; this.lines.add(m); };
-    mk(P, C, A, false); mk(Pu, Cu, Au, true);
+    const P: number[] = [], C: number[] = [], A: number[] = [], S: number[] = [];
+    const Pu: number[] = [], Cu: number[] = [], Au: number[] = [], Su: number[] = [];
+    const W = 1;
+    for (const r of Object.values(this.rail)) {
+      const k = new THREE.Color(r.color), sv = r.type === 'ferry';
+      const kindCode = sv ? 1 : r.type === 'commuter' ? 2 : r.type === 'silverline' ? 3 : r.type === 'lightrail' ? 4 : 0;
+      const dy = sv ? 0.8 : r.type === 'lightrail' ? 0.42 : r.type === 'commuter' ? 0.48 : 1.2;
+      for (const l of r.lines) {
+        const p = l.p;
+        for (let i = 0; i < l.n - 1; i++) {
+          const a = i * 4, b = a + 4, dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+          const u = p[a + 3] === 1 || p[b + 3] === 1, O = u ? Pu : P, K = u ? Cu : C, Q = u ? Au : A, SD = u ? Su : S;
+          const q = (e: number, sd: number, s: number) => {
+            const ry = p[e + 2] === -1 ? this.en.city.height(p[e], p[e + 1]) : p[e + 2];
+            O.push(p[e], ry + dy, p[e + 1]);
+            K.push(k.r, k.g, k.b);
+            Q.push(nx * sd * W, nz * sd * W, s, kindCode);
+            SD.push(sd);
+          };
+          q(a, 1, l.s[i]); q(a, -1, l.s[i]); q(b, 1, l.s[i + 1]); q(b, 1, l.s[i + 1]); q(a, -1, l.s[i]); q(b, -1, l.s[i + 1]);
+        }
+      }
+    }
+    const mk = (p: number[], c: number[], a: number[], sd: number[], under: boolean) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('col', new THREE.Float32BufferAttribute(c, 3));
+      g.setAttribute('ex', new THREE.Float32BufferAttribute(a, 4));
+      g.setAttribute('side', new THREE.Float32BufferAttribute(sd, 1));
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: !under,
+        uniforms: { ...U, uMpp: { value: 1 }, uUnder: { value: under ? 1 : 0 } },
+        vertexShader: /* glsl */ `attribute vec3 col; attribute vec4 ex; attribute float side; uniform float uMpp; varying vec3 vC; varying float vS,vK,vU;
+          void main(){
+            float w = ex.w==1. ? max(1.0, uMpp*0.5)
+              : ex.w==2. ? max(1.55, uMpp*0.95)
+              : ex.w==3. ? max(1.6, uMpp*0.8)
+              : ex.w==4. ? max(1.10, uMpp*1.15)
+              : max(1.6, uMpp*1.25);
+            vC=col; vS=ex.z; vK=ex.w; vU=side;
+            vec3 p=position; p.xz+=ex.xy*w;
+            gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+            gl_Position.z-=.0008*gl_Position.w;
+          }`,
+        fragmentShader: /* glsl */ `precision highp float; uniform float uMpp,uUnder,uLamps,uXray; varying vec3 vC; varying float vS,vK,vU;
+          void main(){
+            float farA=smoothstep(.35,2.6,uMpp)*.55;
+            if(uUnder>.5){
+              float d=step(.45,fract(vS/(uMpp*9.)));
+              float a=mix(farA*.30*mix(.12,1.,d),.95,uXray);
+              gl_FragColor=vec4(vC*(1.+uLamps*.12+uXray*.6),a);
+              return;
+            }
+            if(vK==4.){
+              float close=1.-smoothstep(1.2,3.6,uMpp);
+              float u=abs(vU);
+              float rail=1.-smoothstep(.07,.15,abs(u-.56));
+              float groove=1.-smoothstep(.16,.24,abs(u-.56));
+              vec3 rCol=mix(vec3(.20,.22,.25),mix(vec3(.82,.85,.89),vC,.18),rail);
+              float rA=max(rail*.92,groove*.48);
+              vec3 col=mix(vC,rCol,close*(1.-uXray));
+              float a=max(mix(farA,rA,close),uXray*.9);
+              gl_FragColor=vec4(col*(1.+uLamps*.14+uXray*.6),a);
+              return;
+            }
+            if(vK==2.){
+              float close=1.-smoothstep(1.4,4.2,uMpp);
+              float u=abs(vU);
+              float rail=1.-smoothstep(.06,.13,abs(u-.48));
+              float tie=step(.58,fract(vS/.90))*(1.-smoothstep(.78,.88,u));
+              float bed=1.-smoothstep(.86,1.0,u);
+              vec3 tCol=mix(vec3(.26,.25,.24),vec3(.38,.35,.31),tie);
+              tCol=mix(tCol,vec3(.80,.83,.87),rail);
+              float tA=max(rail*.95,max(tie*.68,bed*.36));
+              vec3 col=mix(vC,tCol,close*(1.-uXray));
+              float a=max(mix(farA*.75,tA,close),uXray*.9);
+              gl_FragColor=vec4(col*(1.+uLamps*.12+uXray*.6),a);
+              return;
+            }
+            float a=max(farA,uXray*.9);
+            if(vK==1.){ float d=step(.5,fract(vS/(uMpp*10.))); a*=.1*d*(1.-.6*uLamps); }
+            vec3 col=vK==1.?mix(vC,vec3(.72,.86,.92),.55):vC;
+            gl_FragColor=vec4(col*(1.+uLamps*(vK==1.?-.5:.12)+uXray*.6),a);
+          }`,
+      }));
+      m.frustumCulled = false; m.renderOrder = under ? 38 : 20; this.lines.add(m);
+    };
+    mk(P, C, A, S, false); mk(Pu, Cu, Au, Su, true);
   }
   set(e: Entity, dur?: number) {
     if (!MOVING.has(e.kind)) return; const now = performance.now(), x = toX(e.lon), z = toZ(e.lat), air = e.kind === 'aircraft' || e.kind === 'helicopter'; let t = this.tracks.get(e.id); const ground = air && e.props.onGround === true, y = air ? (ground ? -2 : Math.max(0, e.alt ?? 0)) : -1;
     if (!t) { t = { e, kind: e.kind, x, y: 0, z, hd: e.heading ?? 0, path: null, s: 0, s0: 0, s1: 0, x0: x, z0: z, y0: y, x1: x, z1: z, y1: y, t0: now, T: 1, sgn: 1, lastFix: e.t, gap: 8000, u: 0, vx: 0, vz: 0, vy: 0, seed: Math.random(), color: new THREE.Color(), model: '', born: now, trail: new Float32Array(0), tn: 0, ti: 0, tt: 0, fade: 0, speed: e.speed ?? 0, fixes: 1 }; this.tracks.set(e.id, t); this.style(t); this.snap(t, x, z); t.s = t.s0 = t.s1; if (air && y >= 0) t.y = skyY(y); return; }
-    t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.gap = t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t; t.fixes++;
+    t.e = e; this.style(t); t.speed = e.speed ?? t.speed; if (e.t === t.lastFix && x === t.x1 && z === t.z1) return; const g = Math.max(800, e.t - t.lastFix); t.fixes++; t.gap = t.fixes === 2 ? Math.min(g, 30000) : t.gap * 0.6 + Math.min(g, 30000) * 0.4; t.lastFix = e.t;
     if (DR.has(e.kind)) { const v = e.speed ?? 0, h = ((e.heading ?? t.hd) * Math.PI) / 180; t.vx = Math.sin(h) * v; t.vz = -Math.cos(h) * v; t.vy = Number(e.props.vr ?? 0) || 0; t.x1 = x; t.z1 = z; t.y1 = y; t.t0 = now; t.T = dur ?? Math.min(2500, t.gap); t.x0 = t.x; t.z0 = t.z; t.y0 = t.y; return; }
     const ox = t.x, oz = t.z; t.x0 = ox; t.z0 = oz; t.x1 = x; t.z1 = z; t.t0 = now; t.T = dur ?? Math.min(22000, Math.max(3000, t.gap * 1.08)); const op = t.path; this.snap(t, x, z); if (t.path && t.path === op) { t.s0 = t.s; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 12) t.sgn = Math.sign(ds); } else if (t.path) { const [s, d] = t.path.project(ox, oz); t.s0 = d < 260 ? s : t.s1; t.s = t.s0; const ds = t.s1 - t.s0; if (Math.abs(ds) > 2500) t.s0 = t.s1; else if (Math.abs(ds) > 6) t.sgn = Math.sign(ds); }
     if (Math.hypot(x - ox, z - oz) > 4000) { t.x = t.x0 = x; t.z = t.z0 = z; }
   }
   private snap(t: Track, x: number, z: number) {
-    const r = String(t.e.props.route ?? ''), rr = this.rail[r], list = rr ? rr.lines : this.bus[r]; if (!list || t.kind === 'shuttle') { t.path = null; return; } const lim = rr ? (rr.type === 'ferry' ? 500 : 130) : 42, dir = t.e.props.dir as number; let best: Path | null = null, bd = Infinity, bs = 0;
+    const r = String(t.e.props.route ?? ''), rr = this.rail[r], list = rr ? rr.lines : this.bus[r]; if (!list || t.kind === 'shuttle') { t.path = null; return; } const lim = rr ? (rr.type === 'ferry' ? 500 : 130) : 85, dir = t.e.props.dir as number; let best: Path | null = null, bd = Infinity, bs = 0;
     for (const p of list) { const [s, d] = p.project(x, z, p === t.path ? t.s : -1); let k = d + (p === t.path ? -14 : 0) + (p.dir >= 0 && p.dir !== dir ? 9 : 0); if (k < bd) { bd = k; best = p; bs = s; } } if (!best || bd > lim) { t.path = null; return; }
     const fresh = t.path !== best; t.path = best; t.s1 = bs; if (fresh) { const o = best.at(bs, this.o); if (t.fixes <= 1 || !t.sgn) { if (best.dir >= 0) t.sgn = best.dir === dir ? 1 : -1; else { const h = ((t.e.heading ?? t.hd) * Math.PI) / 180; t.sgn = o.tx * Math.sin(h) - o.tz * Math.cos(h) >= 0 ? 1 : -1; } } }
   }
   private style(t: Track) {
-    const e = t.e, p = e.props, cs = String(p.callsign ?? ''); let c = String(p.color ?? '');
-    switch (e.kind) { case 'subway': t.model = 'subway'; break; case 'lightrail': t.model = 'trolley'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': t.model = 'ferry'; c = '#2f86a6'; break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
+    const e = t.e, p = e.props, cs = String(p.callsign ?? ''), tn = String(p.typeName ?? ''), metric = CITY.units === 'metric'; let c = String(p.color ?? '');
+    switch (e.kind) { case 'subway': t.model = 'subway'; break; case 'lightrail': t.model = metric || /tram/i.test(tn) ? 'tram' : 'trolley'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = /trolleybus/i.test(tn) ? 'trolleybus' : /artic/i.test(tn) || metric ? 'artic' : 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': t.model = 'ferry'; c = '#2f86a6'; break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
       case 'vessel': t.model = ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78' } as any)[String(p.class)] ?? '#56707f'; break; }
     if (c) t.color.set(c);
   }
@@ -98,8 +183,8 @@ export class Fleet {
   }
   /** Multi-car trains bend along the track. */
   private consist(t: Track, sc: number, sel: number, ghost: boolean) {
-    const p = t.path!, o = this.o, rawCars = Number(t.e.props.cars) || 1, cars = t.kind === 'subway' ? Math.max(rawCars, t.e.props.route === 'Blue' || t.e.props.route === 'Red' || t.e.props.route === 'Orange' ? 6 : 1) : t.kind === 'lightrail' ? Math.min(2, Math.max(1, rawCars)) : 6, shown = sc > 3 ? Math.min(cars, t.kind === 'lightrail' ? 2 : 4) : cars, M = t.kind === 'commuter' || t.kind === 'amtrak' ? 'coach' : t.model, step = (MODELS[M].len + 0.8) * sc;
-    for (let i = 0; i < shown; i++) { const s = t.s - t.sgn * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); p.at(s, o); let { x, y, z } = o; const over = s < 0 ? s : s > p.len ? s - p.len : 0; x += o.tx * over; z += o.tz * over; const sl = t.sgn; this.E.set(0, Math.atan2(-o.tx * sl, -o.tz * sl) + 0, 0); this.Q.setFromEuler(this.E); this.V.set(x, y, z); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1).add(this.M, t.color, t.seed, sel); }
+    const p = t.path!, o = this.o, rawCars = Number(t.e.props.cars) || 1, cars = t.kind === 'subway' ? Math.max(rawCars, t.e.props.route === 'Blue' || t.e.props.route === 'Red' || t.e.props.route === 'Orange' ? 6 : 1) : t.kind === 'lightrail' ? Math.min(2, Math.max(1, rawCars)) : t.kind === 'commuter' ? (rawCars > 1 ? rawCars : 5) : 6, shown = sc > 3 ? Math.min(cars, t.kind === 'lightrail' ? 2 : 4) : cars, M = t.kind === 'commuter' || t.kind === 'amtrak' ? 'coach' : t.model, step = (MODELS[M].len + 0.9) * sc;
+    for (let i = 0; i < shown; i++) { const s = t.s - t.sgn * step * (i - (sc > 3 ? (shown - 1) / 2 : 0)); p.at(s, o); let { x, y, z } = o; const over = s < 0 ? s : s > p.len ? s - p.len : 0; x += o.tx * over; z += o.tz * over; if (y === -1) y = this.en.city.height(x, z) + 0.25; const sl = t.sgn; this.E.set(0, Math.atan2(-o.tx * sl, -o.tz * sl), 0); this.Q.setFromEuler(this.E); this.V.set(x, y, z); this.S.setScalar(sc * t.fade); this.M.compose(this.V, this.Q, this.S); this.b(i === 0 && M === 'coach' ? 'loco' : M, ghost || o.u === 1).add(this.M, t.color, t.seed, sel); }
   }
   /** nearest visible thing to a screen point */
   pick(px: number, py: number, cam: THREE.Camera, w: number, h: number, r = 18): Track | null { let best: Track | null = null, bd = r * r; const v = this.V, mpp = this.en.mpp; for (const t of this.visible) { v.set(t.x, t.y + 1.5 * this.scaleOf(t, mpp), t.z).project(cam); const dx = ((v.x + 1) / 2) * w - px, dy = ((1 - v.y) / 2) * h - py, d = dx * dx + dy * dy; if (d < bd && v.z < 1) { bd = d; best = t; } } return best; }

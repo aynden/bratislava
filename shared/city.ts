@@ -51,6 +51,8 @@ export interface City {
   seasons?: 'north' | 'south' | 'evergreen';
   /** Display units for temperatures, speeds, heights, areas and clock. Left out, imperial (Fahrenheit, mph, ft, 12-hour clock). */
   units?: 'metric' | 'imperial';
+  /** Road marking style. Left out, "american" (yellow centerlines). "european" draws white centerlines and European lane markings. */
+  roads?: 'european' | 'american';
   view: { open: Pose; openPhone?: Pose };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
@@ -142,6 +144,7 @@ export function check(c: any, id: string): City {
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   if (c.units !== undefined && !['metric', 'imperial'].includes(c.units)) bad('"units" is "metric" or "imperial"');
+  if (c.roads !== undefined && !['european', 'american'].includes(c.roads)) bad('"roads" is "european" or "american"');
   return c as City;
 }
 
