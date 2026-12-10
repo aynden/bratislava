@@ -340,7 +340,7 @@ export function buildSchedule(files: Record<string, string>, dayKey: string, pre
     const rs = [...h.routeIds].map((id) => routes.get(id)!).filter(Boolean);
     const hasTram = rs.some((r) => r.type === 0);
     const { lines, colors } = stationLineBadges(rs, 14);
-    if (!hasTram && lines.length < 4) continue; // all tram stops + major multi-line interchanges
+    if (!lines.length) continue;
     const modes = [...new Set(rs.map((r) => (r.type === 0 ? 'tram' : r.type === 11 ? 'trolleybus' : 'bus')))];
     hubs.set(code, { code, name: h.name, lat, lon, stopIndices: h.stopIndices, lines, colors, modes, hasTram });
   }
